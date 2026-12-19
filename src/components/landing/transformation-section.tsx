@@ -13,7 +13,7 @@ const AFTER = [
   'Vibe-driven scenes that sell',
   'Consistent brand mood across platforms',
   '75 sizes generated automatically',
-  'Done in 10 seconds, not 10 minutes',
+  'Done in 20 seconds, not 20 minutes',
 ] as const;
 
 export function TransformationSection() {

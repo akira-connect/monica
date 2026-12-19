@@ -25,29 +25,37 @@ Zero-effort AI product photography with agentic prompt engineering and captions,
 
 <img src="public/assets/dashboard-studio.png" alt="Monica Studio dashboard" />
 
+**Studio** → pick vibes, moods, purpose, and size; generate up to 4 variations from text or an uploaded product photo.
+
 <br/>
 
 <img src="public/assets/dashboard-production.png" alt="Monica Production dashboard" />
 
-<br/>
-
-<img src="public/assets/dashboard-references.png" alt="Monica References dashboard" />
+**Production** → gallery of all generated images with lock/unlock sharing, AI captions, favorites, notes, and one-click social media export.
 
 <br/>
 
 <img src="public/assets/dashboard-statistics.png" alt="Monica Statistics dashboard" />
 
+**Statistics** → generation counts, platform breakdown, vibe and mood usage, click tracking, and reference image analytics.
+
 <br/>
 
 <img src="public/assets/dashboard-profile.png" alt="Monica Profile dashboard" />
+
+**Profile** → editable name and photo with real-time sidebar sync, Google account status, quota usage, and GDPR data export.
 
 <br/>
 
 <img src="public/assets/dashboard-about.png" alt="Monica About dashboard" />
 
+**About** → seven AWS services architecture overview, tech stack, and generation reliability pipeline explained.
+
 <br/>
 
-<img src="public/assets/sharing-page.png" alt="Monica Sharing Page dashboard" />
+<img src="public/assets/sharing-page.png" alt="Monica public share page" />
+
+**Share page** → public OG-ready link with platform badges, generation metadata, and permanent image proxy that never expires.
 
 </div>
 
