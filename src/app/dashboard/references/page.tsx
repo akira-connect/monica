@@ -248,7 +248,7 @@ export default function ReferencesPage() {
       />
 
       {/* Stats bar - always visible */}
-      <div className="mb-4 flex items-center gap-4">
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-4">
         <span className="text-xs text-muted-foreground">
           {items.length} {items.length === 1 ? 'file' : 'files'}
         </span>
@@ -301,10 +301,10 @@ export default function ReferencesPage() {
                 dragOver ? 'text-primary' : 'text-muted-foreground',
               )}
             />
-            <span className="text-sm font-medium text-muted-foreground">
+            <span className="px-4 text-center text-sm font-medium text-muted-foreground">
               Drop files here or click to upload
             </span>
-            <span className="mt-1 text-xs text-muted-foreground">
+            <span className="mt-1 px-4 text-center text-xs text-muted-foreground">
               PNG, JPG, WebP, GIF, BMP, TIFF, SVG, AVIF, HEIC · Max 20MB each ·
               Up to 30 at once
             </span>

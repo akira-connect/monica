@@ -51,6 +51,8 @@ Zero-effort AI product photography with agentic prompt engineering and captions,
 
 ---
 
+<br/>
+
 ## A. Overview
 
 Monica turns product photos into scroll-stopping social media content:
@@ -66,18 +68,22 @@ Monica picks the best frontier model, sets the correct ratio and resolution for 
 
 ### Why Monica?
 
-Every AI image tool asks you to pick a model, set a ratio, choose a resolution, and configure parameters. Monica removes all of that. The user picks a vibe, a mood, and a social media size, Monica handles everything else. The result is a tool that anyone can use, from an Etsy seller photographing candles to a marketing team generating campaign assets across 8 platforms.
+Every AI image tool asks you to pick a model, set a ratio, and configure parameters. Monica removes all of that with a single workflow.
 
-| Area                              | Monica | Canva | Photoroom | ChatGPT |
-| :-------------------------------- | :----: | :---: | :-------: | :-----: |
-| Zero model choice                 |   ✅   |  ❌   |    ❌     |   ❌    |
-| Social media templates (75 sizes) |   ✅   |  ✅   |    ⚠️     |   ❌    |
-| Multi-platform export             |   ✅   |  ✅   |    ⚠️     |   ❌    |
-| Up to 4 restyle variations        |   ✅   |  ❌   |    ❌     |   ⚠️    |
-| Text-to-image + Image-to-image    |   ✅   |  ⚠️   |    ⚠️     |   ✅    |
-| Lock/Unlock public sharing        |   ✅   |  ❌   |    ❌     |   ❌    |
-| AI captions per platform          |   ✅   |  ❌   |    ❌     |   ❌    |
-| AWS native (self-hosted)          |   ✅   |  ❌   |    ❌     |   ❌    |
+| Feature                                | Monica | Canva | Photoroom | ChatGPT |
+| :------------------------------------- | :----: | :---: | :-------: | :-----: |
+| Zero model selection                   |   ✅   |  ❌   |    ❌     |   ❌    |
+| Agentic prompt engineering             |   ✅   |  ❌   |    ❌     |   ❌    |
+| 40 social media + 35 marketplace sizes |   ✅   |  ✅   |    ⚠️     |   ❌    |
+| Multi-platform export                  |   ✅   |  ✅   |    ⚠️     |   ❌    |
+| Up to 4 restyle variations             |   ✅   |  ❌   |    ❌     |   ⚠️    |
+| Text-to-image + Image-to-image         |   ✅   |  ⚠️   |    ⚠️     |   ✅    |
+| Lock/Unlock public sharing             |   ✅   |  ❌   |    ❌     |   ❌    |
+| AI captions per platform               |   ✅   |  ❌   |    ❌     |   ❌    |
+| Generation analytics                   |   ✅   |  ❌   |    ❌     |   ❌    |
+| GDPR compliant with data export        |   ✅   |  ⚠️   |    ⚠️     |   ❌    |
+| Open source + self-hostable            |   ✅   |  ❌   |    ❌     |   ❌    |
+| AWS native infrastructure              |   ✅   |  ❌   |    ❌     |   ❌    |
 
 ## B. Quickstart
 

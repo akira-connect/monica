@@ -304,7 +304,10 @@ export default function ProductionPage() {
       ) : (
         <div className="space-y-3">
           {items.map((item, i) => (
-            <div key={item.id} className="flex border border-border bg-card">
+            <div
+              key={item.id}
+              className="flex flex-col border border-border bg-card xl:flex-row"
+            >
               {/* Image - 20% */}
               <ProductionImage
                 src={getImageSrc(item)}
@@ -317,7 +320,7 @@ export default function ProductionPage() {
               />
 
               {/* Prompt - 30% */}
-              <div className="flex w-[30%] flex-col border-r border-border px-3 py-2.5">
+              <div className="flex w-full min-w-0 flex-col border-b border-border px-3 py-2.5 xl:w-[30%] xl:border-b-0 xl:border-r">
                 <div className="mb-2.5 flex items-center justify-between">
                   <h4 className="text-[12px] font-medium uppercase tracking-wider text-muted-foreground">
                     Prompt
@@ -341,13 +344,13 @@ export default function ProductionPage() {
                     )}
                   </button>
                 </div>
-                <p className="text-[12px] leading-relaxed text-muted-foreground">
+                <p className="break-words text-[12px] leading-relaxed text-muted-foreground">
                   {item.llm_prompt}
                 </p>
               </div>
 
               {/* Actions + Image Data - 25% */}
-              <div className="flex w-[25%] flex-col gap-1 border-r border-border px-3 py-2.5">
+              <div className="flex w-full min-w-0 flex-col gap-1 border-b border-border px-3 py-2.5 xl:w-[25%] xl:border-b-0 xl:border-r">
                 <h4 className="mb-0.5 text-[12px] font-medium uppercase tracking-wider text-muted-foreground">
                   Actions
                 </h4>
@@ -465,11 +468,11 @@ export default function ProductionPage() {
               </div>
 
               {/* Notes/Captions - 25% */}
-              <div className="flex w-[25%] flex-col gap-1 px-3 py-2.5">
-                <h4 className="mb-0.5 text-[12px] font-medium uppercase tracking-wider text-muted-foreground">
+              <div className="grid w-full min-w-0 grid-cols-2 gap-1 px-3 py-2.5 xl:flex xl:w-[25%] xl:flex-col">
+                <h4 className="col-span-2 mb-0.5 text-[12px] font-medium uppercase tracking-wider text-muted-foreground xl:col-span-1">
                   Notes/Captions ({filledCount(item.notes)}/12)
                 </h4>
-                <div className="flex flex-col gap-1">
+                <div className="col-span-2 grid grid-cols-2 gap-1 xl:flex xl:flex-col">
                   {NOTE_SLOTS.map((slot) => {
                     const map = parseNotes(item.notes);
                     const content = map[slot]?.trim() || '';
@@ -621,7 +624,7 @@ function ProductionImage({
 }) {
   const [loaded, setLoaded] = useState(false);
   return (
-    <div className="group relative w-[20%] shrink-0 border-r border-border">
+    <div className="group relative h-56 w-full shrink-0 border-b border-border xl:h-auto xl:min-h-[280px] xl:w-[20%] xl:border-b-0 xl:border-r">
       <ImageWithLoader
         src={src}
         alt={alt}

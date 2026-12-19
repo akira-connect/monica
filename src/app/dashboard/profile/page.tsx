@@ -205,24 +205,24 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="flex min-h-full gap-6">
+    <div className="flex min-h-full min-w-0 flex-col gap-6 lg:flex-row">
       {/* LEFT: Profile - 50% */}
-      <div className="flex w-1/2 shrink-0 flex-col">
+      <div className="flex w-full min-w-0 flex-col lg:w-1/2 lg:shrink-0">
         <PageHeader title="Profile" description="Your account settings." />
 
         <div className="border border-border bg-card p-4">
-          <div className="mb-3 flex items-start gap-4">
+          <div className="mb-3 flex flex-col items-start gap-4 sm:flex-row">
             {/* Photo - left */}
             <div className="group relative shrink-0">
               {photoUrl ? (
                 <img
                   src={photoUrl}
                   alt={name || 'Profile'}
-                  className="h-32 w-32 object-cover"
+                  className="size-20 object-cover sm:size-32"
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <div className="flex h-32 w-32 items-center justify-center bg-primary/20 text-4xl font-bold text-primary">
+                <div className="flex size-20 items-center justify-center bg-primary/20 text-2xl font-bold text-primary sm:size-32 sm:text-4xl">
                   {(name || user?.email || 'G')[0].toUpperCase()}
                 </div>
               )}
@@ -303,17 +303,17 @@ export default function ProfilePage() {
           </div>
 
           <Separator />
-          <div className="flex items-center gap-2 pt-3">
+          <div className="flex flex-col items-stretch gap-2 pt-3 sm:flex-row sm:items-center">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => setShowDeleteDialog(true)}
-              className="gap-1.5 text-[12px] text-destructive hover:text-destructive"
+              className="w-full justify-start gap-1.5 text-[12px] text-destructive hover:text-destructive sm:w-auto"
             >
               <Trash2 size={12} />
               Delete account and all data
             </Button>
-            <div className="flex-1" />
+            <div className="hidden flex-1 sm:block" />
             <Button
               variant="ghost"
               size="sm"
@@ -355,7 +355,7 @@ export default function ProfilePage() {
       </div>
 
       {/* RIGHT: Quota - 50% */}
-      <div className="flex w-1/2 flex-col border-l border-border pl-6">
+      <div className="flex w-full min-w-0 flex-col border-t border-border pt-5 lg:w-1/2 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
         <PageHeader
           title="Quota"
           description="Your free tier usage and limits."

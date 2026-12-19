@@ -32,10 +32,10 @@ export default async function DashboardLayout({
   return (
     <AuthProvider user={user}>
       <ToastProvider>
-        <div className="flex h-screen overflow-hidden">
+        <div className="min-h-screen md:flex md:h-screen md:overflow-hidden">
           <Sidebar />
           <main
-            className="ml-[220px] flex-1 overflow-y-auto p-6"
+            className="min-w-0 px-4 py-4 sm:px-5 sm:py-5 md:ml-[220px] md:h-screen md:flex-1 md:overflow-y-auto md:p-6"
             style={{ scrollbarWidth: 'none' }}
           >
             {children}

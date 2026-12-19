@@ -4,6 +4,11 @@ All notable changes will be documented here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed - Responsive Homepage and Dashboard
+
+- **Homepage mobile layout**: Reduced phone-sized heading and section spacing, made hero actions full-width, adapted the statistics and transformation sections, and contained wide decorative backgrounds. The comparison table scrolls horizontally within its own area.
+- **Dashboard mobile layout**: Added a compact horizontally scrollable navigation bar for phones while preserving the desktop sidebar. Studio, Profile, About, and Production layouts now stack at narrow widths; References and Statistics grids adapt to smaller screens. These changes affect presentation only.
+
 ### Added - Enterprise Generation Architecture
 
 A complete rewrite of the generation pipeline from "fire-and-pray" (task IDs only in browser memory) to enterprise-grade reliability with five advancement paths. Inspired by Marsha's chain_run state machine (Aurora + cron leases) and Sherin's generation worker (optimistic locking + queue kicker + stage tracking).

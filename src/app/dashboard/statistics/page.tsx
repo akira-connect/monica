@@ -234,7 +234,7 @@ export default function StatisticsPage() {
       />
 
       {/* Overview Cards */}
-      <div className="mb-6 grid grid-cols-5 gap-3">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <StatCard
           icon={BadgeCheck}
           label="Successful Generations"
@@ -314,7 +314,7 @@ export default function StatisticsPage() {
       </Card>
 
       {/* Breakdowns - 2 column grid */}
-      <div className="mb-6 grid grid-cols-2 gap-3">
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <BreakdownCard
           icon={MessagesSquare}
           title="Top 10 Platforms"

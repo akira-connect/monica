@@ -97,9 +97,9 @@ const LINKS = [
 export default function AboutPage() {
   return (
     <div className="flex min-h-full flex-col">
-      <div className="flex flex-1 gap-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-6 lg:flex-row">
         {/* LEFT: Story + Mission */}
-        <div className="flex w-1/2 shrink-0 flex-col">
+        <div className="flex w-full min-w-0 flex-col lg:w-1/2 lg:shrink-0">
           <PageHeader
             title="About Monica"
             description="Zero-effort AI product photography."
@@ -203,13 +203,13 @@ export default function AboutPage() {
         </div>
 
         {/* RIGHT: Tech Stack - 2 column grid */}
-        <div className="flex w-1/2 flex-col border-l border-border pl-6">
+        <div className="flex w-full min-w-0 flex-col border-t border-border pt-5 lg:w-1/2 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
           <PageHeader
             title="Tech Stack"
             description="Seven AWS services + Runway."
           />
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {TECH_STACK.map(({ Icon, name, role }) => (
               <div
                 key={name}
@@ -230,7 +230,7 @@ export default function AboutPage() {
 
       {/* FOOTER: Links - full width, left-aligned */}
       <Separator className="mt-8 mb-4" />
-      <div className="flex items-center gap-6">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 sm:gap-x-6">
         {LINKS.map(({ label, href, icon: Icon }) => (
           <a
             key={href}

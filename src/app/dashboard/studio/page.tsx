@@ -569,11 +569,11 @@ export default function StudioPage() {
   };
 
   return (
-    <div className="flex min-h-full gap-6">
+    <div className="flex min-h-full min-w-0 flex-col gap-6 lg:flex-row">
       {/* LEFT: Setup Panel - 50% */}
       <div
         className={cn(
-          'flex w-1/2 shrink-0 flex-col',
+          'flex w-full min-w-0 flex-col lg:w-1/2 lg:shrink-0',
           isGenerating && 'pointer-events-none opacity-60',
         )}
       >
@@ -813,7 +813,7 @@ export default function StudioPage() {
 
         {/* Vibes - grid, max 2, 5 cols */}
         <Section title="Vibes" subtitle="Pick up to 2 (required)">
-          <div className="grid grid-cols-5 gap-1">
+          <div className="grid grid-cols-3 gap-1 min-[400px]:grid-cols-5">
             {VIBES.map((vibe) => (
               <button
                 key={vibe.id}
@@ -834,7 +834,7 @@ export default function StudioPage() {
 
         {/* Moods - grid, max 2, 5 cols */}
         <Section title="Moods" subtitle="Pick up to 2 (required)">
-          <div className="grid grid-cols-5 gap-1">
+          <div className="grid grid-cols-3 gap-1 min-[400px]:grid-cols-5">
             {MOODS.map((mood) => (
               <button
                 key={mood.id}
@@ -855,7 +855,7 @@ export default function StudioPage() {
 
         {/* Purpose - button grid, single select, 5 cols */}
         <Section title="Purpose" subtitle="What's the content for? (required)">
-          <div className="grid grid-cols-5 gap-1">
+          <div className="grid grid-cols-3 gap-1 min-[400px]:grid-cols-5">
             {PURPOSES.map((p) => (
               <button
                 key={p.id}
@@ -979,7 +979,7 @@ export default function StudioPage() {
       </div>
 
       {/* RIGHT: Results Panel - 50% */}
-      <div className="flex w-1/2 flex-col border-l border-border pl-6">
+      <div className="flex w-full min-w-0 flex-col border-t border-border pt-5 lg:w-1/2 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
         <PageHeader
           title="Results"
           description={`Your images will appear here. ${generatedResults.length} generated.`}
@@ -1055,10 +1055,10 @@ export default function StudioPage() {
                 return (
                   <div
                     key={i}
-                    className="flex gap-3 border border-border bg-card"
+                    className="flex flex-col gap-3 border border-border bg-card sm:flex-row"
                   >
                     {/* Image */}
-                    <div className="group relative w-[30%] shrink-0 bg-black min-h-[280px]">
+                    <div className="group relative h-56 w-full shrink-0 bg-black sm:h-auto sm:min-h-[280px] sm:w-[30%]">
                       {hasImage ? (
                         <img
                           src={url}
@@ -1105,7 +1105,7 @@ export default function StudioPage() {
                       </span>
                     </div>
                     {/* Prompt */}
-                    <div className="relative flex flex-1 flex-col justify-between py-2.5 pr-3">
+                    <div className="relative flex min-w-0 flex-1 flex-col justify-between py-2.5 pr-3 sm:pr-3">
                       <div>
                         <div className="mb-2.5 flex items-center justify-between">
                           <h4 className="text-[12px] font-medium uppercase tracking-wider text-muted-foreground">
