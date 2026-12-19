@@ -5,10 +5,29 @@ import { AuthCodeExchanger } from '@/components/auth-code-exchanger';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import './globals.css';
 
+const title = 'Monica';
+const description =
+  'Zero-effort AI product photography with agentic prompt engineering and captions, social media and marketplace-ready sizes, image access control, and frontier model auto-routing.';
+const socialImageUrl = 'https://cdn.babysea.live/assets/oss/monica-card.png';
+
 export const metadata: Metadata = {
-  title: 'Monica: Zero-Effort AI Product Photography',
-  description:
-    'Pick your vibes, set the mood, and share product photos instantly.',
+  metadataBase: new URL('https://monica.amplify.app'),
+  applicationName: title,
+  title: {
+    default: `${title}: Zero-Effort AI Product Photography`,
+    template: `%s | ${title}`,
+  },
+  description,
+  keywords: [
+    'monica',
+    'ai-product-photography',
+    'social-media',
+    'marketplace',
+    'aws-amplify',
+    'amazon-bedrock',
+    'generative-ai',
+    'open-source',
+  ],
   manifest: '/manifest.json',
   icons: {
     icon: [
@@ -20,8 +39,33 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: 'Monica',
+    title,
     statusBarStyle: 'black-translucent',
+  },
+  openGraph: {
+    title: `${title}: Zero-Effort AI Product Photography`,
+    description,
+    images: [
+      {
+        alt: title,
+        height: 630,
+        url: socialImageUrl,
+        width: 1200,
+      },
+    ],
+    siteName: title,
+    type: 'website',
+    url: '/',
+  },
+  robots: {
+    follow: true,
+    index: true,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: `${title}: Zero-Effort AI Product Photography`,
+    description,
+    images: [socialImageUrl],
   },
   other: {
     'msapplication-TileColor': '#000000',
