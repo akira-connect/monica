@@ -440,8 +440,8 @@ export function ShareModal({
                   aria-label={isUnlocked ? 'Lock image' : 'Unlock image'}
                   className={cn(
                     isUnlocked
-                      ? 'border-v-green/30 bg-v-green/10 text-v-green hover:bg-v-green/20'
-                      : 'border-border text-muted-foreground hover:text-foreground',
+                      ? 'border-v-blue/30 bg-v-blue/10 text-v-blue hover:bg-v-blue/20'
+                      : 'border-v-green/30 bg-v-green/10 text-v-green hover:bg-v-green/20',
                   )}
                 >
                   {isUnlocked ? <LockOpen size={13} /> : <Lock size={13} />}

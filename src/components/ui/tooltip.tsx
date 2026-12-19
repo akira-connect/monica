@@ -52,7 +52,7 @@ function TooltipContent({
 }: React.ComponentProps<'div'>) {
   return (
     <BaseTooltip.Portal>
-      <BaseTooltip.Positioner sideOffset={4}>
+      <BaseTooltip.Positioner sideOffset={4} className="z-[9999]">
         <BaseTooltip.Popup
           data-slot="tooltip-content"
           className={cn(

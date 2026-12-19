@@ -354,68 +354,100 @@ export default function ProductionPage() {
                 <h4 className="mb-0.5 text-[12px] font-medium uppercase tracking-wider text-muted-foreground">
                   Actions
                 </h4>
-                <button
-                  onClick={() => setShareItemId(item.id)}
-                  className="flex items-center justify-center gap-1 border border-primary/30 bg-primary/10 py-1 text-[12px] font-medium text-primary transition-all hover:bg-primary/20"
-                >
-                  <Share2 size={12} />
-                  Share to Social Media
-                </button>
-                <button
-                  onClick={() => toggleLock(item.id, item.share_token)}
-                  className={cn(
-                    'flex items-center justify-center gap-1 border py-1 text-[12px] font-medium transition-all',
-                    item.share_token
-                      ? 'border-v-green/30 bg-v-green/10 text-v-green'
-                      : 'border-border text-muted-foreground hover:border-border-light hover:text-foreground',
-                  )}
-                  title={
-                    item.share_token
-                      ? 'Image is unlocked — click to lock'
-                      : 'Image is locked — click to unlock for sharing'
-                  }
-                >
-                  {item.share_token ? (
+                {(() => {
+                  const hasImage = !!(item.s3_key || item.image_url);
+                  return (
                     <>
-                      <LockOpen size={12} /> Status—Unlocked
+                      <button
+                        onClick={() => setShareItemId(item.id)}
+                        disabled={!hasImage}
+                        className={cn(
+                          'flex items-center justify-center gap-1 border border-primary/30 bg-primary/10 py-1 text-[12px] font-medium text-primary transition-all hover:bg-primary/20',
+                          !hasImage && 'pointer-events-none opacity-40',
+                        )}
+                      >
+                        <Share2 size={12} />
+                        Share to Social Media
+                      </button>
+                      <button
+                        onClick={() => toggleLock(item.id, item.share_token)}
+                        disabled={!hasImage}
+                        className={cn(
+                          'flex items-center justify-center gap-1 border py-1 text-[12px] font-medium transition-all',
+                          !hasImage
+                            ? 'pointer-events-none opacity-40 border-v-green/30 bg-v-green/10 text-v-green'
+                            : item.share_token
+                              ? 'border-v-blue/30 bg-v-blue/10 text-v-blue'
+                              : 'border-v-green/30 bg-v-green/10 text-v-green',
+                        )}
+                        title={
+                          !hasImage
+                            ? 'Image still generating…'
+                            : item.share_token
+                              ? 'Image is unlocked — click to lock'
+                              : 'Image is locked — click to unlock for sharing'
+                        }
+                      >
+                        {item.share_token ? (
+                          <>
+                            <LockOpen size={12} /> Status—Unlocked
+                          </>
+                        ) : (
+                          <>
+                            <Lock size={12} /> Status—Locked
+                          </>
+                        )}
+                      </button>
+                      <button
+                        onClick={() => toggleFavorite(item.id, item.favorite)}
+                        disabled={!hasImage}
+                        className={cn(
+                          'flex items-center justify-center gap-1 border py-1 text-[12px] font-medium transition-all',
+                          !hasImage
+                            ? 'pointer-events-none opacity-40 border-border text-muted-foreground'
+                            : item.favorite
+                              ? 'border-v-amber/30 bg-v-amber/10 text-v-amber'
+                              : 'border-border text-muted-foreground hover:border-border-light hover:text-foreground',
+                        )}
+                      >
+                        <Heart
+                          size={12}
+                          fill={item.favorite ? 'currentColor' : 'none'}
+                        />
+                        Favorite
+                      </button>
+                      <button
+                        onClick={() =>
+                          downloadImage(
+                            getImageSrc(item),
+                            `monica-${item.id}.png`,
+                          )
+                        }
+                        disabled={!hasImage}
+                        className={cn(
+                          'flex items-center justify-center gap-1 border border-border py-1 text-[12px] font-medium text-muted-foreground transition-all hover:border-border-light hover:text-foreground',
+                          !hasImage && 'pointer-events-none opacity-40',
+                        )}
+                      >
+                        <Download size={12} /> Download
+                      </button>
+                      {hasImage ? (
+                        <a
+                          href={getImageSrc(item)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-center gap-1 border border-border py-1 text-[12px] font-medium text-muted-foreground transition-all hover:border-border-light hover:text-foreground"
+                        >
+                          <ExternalLink size={12} /> Open
+                        </a>
+                      ) : (
+                        <span className="flex items-center justify-center gap-1 border border-border py-1 text-[12px] font-medium text-muted-foreground opacity-40">
+                          <ExternalLink size={12} /> Open
+                        </span>
+                      )}
                     </>
-                  ) : (
-                    <>
-                      <Lock size={12} /> Status—Locked
-                    </>
-                  )}
-                </button>
-                <button
-                  onClick={() => toggleFavorite(item.id, item.favorite)}
-                  className={cn(
-                    'flex items-center justify-center gap-1 border py-1 text-[12px] font-medium transition-all',
-                    item.favorite
-                      ? 'border-v-amber/30 bg-v-amber/10 text-v-amber'
-                      : 'border-border text-muted-foreground hover:border-border-light hover:text-foreground',
-                  )}
-                >
-                  <Heart
-                    size={12}
-                    fill={item.favorite ? 'currentColor' : 'none'}
-                  />
-                  Favorite
-                </button>
-                <button
-                  onClick={() =>
-                    downloadImage(getImageSrc(item), `monica-${item.id}.png`)
-                  }
-                  className="flex items-center justify-center gap-1 border border-border py-1 text-[12px] font-medium text-muted-foreground transition-all hover:border-border-light hover:text-foreground"
-                >
-                  <Download size={12} /> Download
-                </button>
-                <a
-                  href={getImageSrc(item)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-1 border border-border py-1 text-[12px] font-medium text-muted-foreground transition-all hover:border-border-light hover:text-foreground"
-                >
-                  <ExternalLink size={12} /> Open
-                </a>
+                  );
+                })()}
 
                 <h4 className="mb-0.5 mt-2 text-[12px] font-medium uppercase tracking-wider text-muted-foreground">
                   Image Data
