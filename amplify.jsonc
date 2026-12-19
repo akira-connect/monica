@@ -1,0 +1,22 @@
+{
+  "name": "monica",
+  "deploy": {
+    "install": "corepack enable && pnpm install --frozen-lockfile",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify",
+  },
+  "backend": {
+    "auth": {
+      "appName": "Monica",
+      "emailAndPassword": {
+        "enabled": true,
+      },
+      "socialProviders": {
+        "google": {
+          "clientId": "492414234478-2c5f3ku22soc494p6s3qakbjft7fvjor.apps.googleusercontent.com",
+          "clientSecret": "${env:GOOGLE_CLIENT_SECRET}",
+        },
+      },
+    },
+  },
+}

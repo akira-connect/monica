@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Allow: /share/
+Disallow: /api/
+Disallow: /dashboard/
+Disallow: /cloud/
+
+Sitemap: https://monica.babysea.ai/sitemap.xml

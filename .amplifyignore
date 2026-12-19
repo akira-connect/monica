@@ -1,0 +1,12 @@
+# Amplify deploy exclusions (on top of .gitignore)
+.env
+.env.*
+!.env.example
+.npmrc
+.npmrc.local
+*.pem
+*.key
+docs/
+.aws-skills/
+.claude/
+.mcp.json

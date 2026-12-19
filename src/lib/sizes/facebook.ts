@@ -1,0 +1,77 @@
+import type { SocialSize } from './types';
+
+/** Facebook - buffer.com/resources/social-media-image-sizes 2026 */
+export const FACEBOOK_SIZES: readonly SocialSize[] = [
+  {
+    id: 'fb-profile-photo',
+    platform: 'Facebook',
+    format: 'Profile Photo',
+    ratio: '1:1',
+    width: 320,
+    height: 320,
+  },
+  {
+    id: 'fb-cover-profiles-pages',
+    platform: 'Facebook',
+    format: 'Cover Photo Profiles/Pages',
+    ratio: '2.7:1',
+    width: 851,
+    height: 315,
+  },
+  {
+    id: 'fb-cover-groups',
+    platform: 'Facebook',
+    format: 'Cover Photo Groups',
+    ratio: '1.92:1',
+    width: 1640,
+    height: 856,
+  },
+  {
+    id: 'fb-cover-events',
+    platform: 'Facebook',
+    format: 'Cover Photo Events',
+    ratio: '1.91:1',
+    width: 1920,
+    height: 1005,
+  },
+  {
+    id: 'fb-post-square',
+    platform: 'Facebook',
+    format: 'Post Square',
+    ratio: '1:1',
+    width: 1080,
+    height: 1080,
+  },
+  {
+    id: 'fb-post-vertical',
+    platform: 'Facebook',
+    format: 'Post Vertical',
+    ratio: '4:5',
+    width: 1080,
+    height: 1350,
+  },
+  {
+    id: 'fb-post-horizontal',
+    platform: 'Facebook',
+    format: 'Post Horizontal',
+    ratio: '40:21',
+    width: 1200,
+    height: 630,
+  },
+  {
+    id: 'fb-stories',
+    platform: 'Facebook',
+    format: 'Stories',
+    ratio: '9:16',
+    width: 1080,
+    height: 1920,
+  },
+  {
+    id: 'fb-link-image',
+    platform: 'Facebook',
+    format: 'Link Image',
+    ratio: '40:21',
+    width: 1200,
+    height: 630,
+  },
+] as const;

@@ -1,0 +1,9 @@
+export { IconFacebook } from './icon-facebook';
+export { IconInstagram } from './icon-instagram';
+export { IconLinkedIn } from './icon-linkedin';
+export { IconMarketplace } from './icon-marketplace';
+export { IconPinterest } from './icon-pinterest';
+export { IconSnapchat } from './icon-snapchat';
+export { IconTikTok } from './icon-tiktok';
+export { IconX } from './icon-x';
+export { IconYouTube } from './icon-youtube';

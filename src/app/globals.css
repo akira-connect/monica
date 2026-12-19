@@ -1,0 +1,138 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  /* ── Monica - Vercel Dark theme (blue → pink brand) ── */
+  --color-brand: #ff9ce9;
+  --color-brand-light: #f8d4f4;
+  --color-brand-dark: #d990ce;
+
+  /* Surface tokens */
+  --color-surface: #000000;
+  --color-surface-raised: #1a1a1a;
+  --color-surface-overlay: #2e2e2e;
+  --color-border: #2e2e2e;
+  --color-border-light: #3a3a3a;
+  --color-text-primary: #ededed;
+  --color-text-secondary: #a0a0a0;
+  --color-text-muted: #8f8f8f;
+
+  /* ── Vercel Dark exact tokens ── */
+
+  --color-background: #000000;
+  --color-foreground: #ededed;
+
+  --color-card: #1a1a1a;
+  --color-card-foreground: #ededed;
+  --color-popover: #1a1a1a;
+  --color-popover-foreground: #ededed;
+
+  /* Primary: brand pink (replaces Vercel blue #52A9FF) */
+  --color-primary: #ff9ce9;
+  --color-primary-foreground: #000000;
+
+  --color-secondary: #2e2e2e;
+  --color-secondary-foreground: #ededed;
+
+  --color-muted: #1a1a1a;
+  --color-muted-foreground: #a0a0a0;
+
+  --color-accent: #2e2e2e;
+  --color-accent-foreground: #ededed;
+
+  /* Vercel red */
+  --color-destructive: #e5484d;
+  --color-destructive-foreground: #ffffff;
+
+  --color-input: #2e2e2e;
+  --color-ring: #ff9ce9;
+
+  /* Charts: Vercel palette colors (blue slot → pink brand) */
+  --color-chart-1: #ff9ce9;
+  --color-chart-2: #63c174;
+  --color-chart-3: #f1a10d;
+  --color-chart-4: #bf7af0;
+  --color-chart-5: #0ac5b3;
+
+  /* Sidebar */
+  --color-sidebar: #0a0a0a;
+  --color-sidebar-foreground: #ededed;
+  --color-sidebar-primary: #ff9ce9;
+  --color-sidebar-primary-foreground: #000000;
+  --color-sidebar-accent: #2e2e2e;
+  --color-sidebar-accent-foreground: #ededed;
+  --color-sidebar-border: #2e2e2e;
+  --color-sidebar-ring: #ff9ce9;
+
+  /* ── Sharp corners ── */
+  --radius-sm: 0px;
+  --radius: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-full: 0px;
+
+  /* ── Vercel Ghostty semantic palette (exact hex) ── */
+  --color-v-black: #1a1a1a;
+  --color-v-red: #e5484d;
+  --color-v-green: #63c174;
+  --color-v-amber: #f1a10d;
+  --color-v-blue: #52a9ff;
+  --color-v-purple: #bf7af0;
+  --color-v-teal: #0ac5b3;
+  --color-v-gray: #a0a0a0;
+  --color-v-bright-black: #8f8f8f;
+  --color-v-bright-red: #fe7573;
+  --color-v-bright-green: #83e293;
+  --color-v-bright-amber: #ffc983;
+  --color-v-bright-blue: #97c9fe;
+  --color-v-bright-purple: #d7a4ff;
+  --color-v-bright-teal: #4be6d3;
+  --color-v-white: #ffffff;
+
+  /* ── Landing page gradient stops (hero mesh) ── */
+  --color-gradient-teal: #0ac5b3;
+  --color-gradient-blue: #52a9ff;
+  --color-gradient-purple: #bf7af0;
+  --color-gradient-pink: #ff9ce9;
+
+  /* ── Landing page surface tokens ── */
+  --color-landing-card: rgba(255, 255, 255, 0.02);
+  --color-landing-card-hover: rgba(255, 255, 255, 0.04);
+  --color-landing-border: rgba(255, 255, 255, 0.06);
+  --color-landing-border-hover: rgba(255, 255, 255, 0.1);
+  --color-landing-glass: rgba(255, 255, 255, 0.03);
+  --color-landing-dim: #525252;
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family:
+    var(--font-geist-sans),
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--color-brand) 40%, transparent);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border-light);
+}

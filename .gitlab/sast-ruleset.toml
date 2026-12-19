@@ -1,0 +1,20 @@
+# GitLab SAST ruleset customization
+# https://docs.gitlab.com/ee/user/application_security/sast/customize_rulesets/
+
+# Disable the SSRF taint rule in both Advanced SAST and Semgrep.
+# Monica's fetch calls use hardcoded API paths, not user-controlled URLs.
+#   - src/app/dashboard/studio/page.tsx → /api/generate
+
+[gitlab-advanced-sast]
+  [[gitlab-advanced-sast.ruleset]]
+    disable = true
+    [gitlab-advanced-sast.ruleset.identifier]
+      type = "gitlab-advanced-sast_id"
+      value = "javascript-node-ssrf-generic-taint"
+
+[semgrep]
+  [[semgrep.ruleset]]
+    disable = true
+    [semgrep.ruleset.identifier]
+      type = "semgrep_id"
+      value = "javascript-node-ssrf-generic-taint"

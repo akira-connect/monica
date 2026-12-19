@@ -1,0 +1,24 @@
+# This CITATION.cff file was generated with cffinit.
+# Visit https://bit.ly/cffinit to generate yours today!
+
+cff-version: 1.2.0
+title: Monica
+message: >-
+  If you use this software, please cite it using the metadata from this file.
+type: software
+authors:
+  - name: Randy Aries Saputra
+    email: dev@babysea.ai
+identifiers:
+  - type: url
+    value: 'https://monica.amplify.app'
+    description: Website
+  - type: url
+    value: 'https://gitlab.com/ariesrandy-labs4/monica'
+    description: Repository
+  - type: url
+    value: 'https://builder.aws.com/content/xxxxx/xxxxx'
+    description: Blog
+abstract: >-
+  Zero-effort AI product photography with agentic prompt engineering and captions, social media and marketplace-ready sizes, image access control, and frontier model auto-routing.
+license: Apache-2.0

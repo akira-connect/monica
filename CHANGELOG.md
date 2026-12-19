@@ -1,0 +1,249 @@
+# Changelog
+
+All notable changes will be documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added - Enterprise Generation Architecture
+
+A complete rewrite of the generation pipeline from "fire-and-pray" (task IDs only in browser memory) to enterprise-grade reliability with five advancement paths. Inspired by Marsha's chain_run state machine (Aurora + cron leases) and Sherin's generation worker (optimistic locking + queue kicker + stage tracking).
+
+#### Problem Solved
+
+When a user navigated away during generation, all in-flight Runway task IDs were lost (held only in React component state). The generation completed on Runway's servers, credits were burned, but the user got nothing. No recovery was possible.
+
+#### New Files
+
+- **`src/lib/generation/worker.ts`** - Shared state machine for Runway task processing. `advanceGeneration()` polls Runway, copies to S3, updates DB. `processAllPending()` sweeps all claimable rows. Called from all five advancement paths. Features: leased claims (`claimed_at`), retry budget (`attempts`, max 3), absolute timeout (10 min), transient error tolerance (network errors don't burn attempts).
+- **`src/lib/queue/sqs.ts`** - SQS FIFO queue client. `enqueueGeneration()` sends a message after DB persist. Optional - without `SQS_QUEUE_URL`, the system falls back to polling + cron. FIFO guarantees ordered processing per user and deduplication by generation ID.
+- **`src/app/api/generate/poll/route.ts`** - Unified poll-and-advance endpoint (path #2). Every client poll also drives the run forward (Marsha's "GET also advances" pattern). Checks for stale leases before claiming.
+- **`src/app/api/generate/process/route.ts`** - Queue kicker endpoint (path #3, Sherin's `GenerationQueueKicker` pattern). Called by the client every 10s while generating. Runs with user auth, processes via RLS.
+- **`src/app/api/cron/process-generations/route.ts`** - Cron safety net (path #4, Marsha's cron pattern). Sweeps all pending/stale rows for all users. Protected by `CRON_SECRET`. Uses anon/service client.
+- **`src/app/api/queue/process-generation/route.ts`** - SQS consumer endpoint (path #5). Called by Lambda when a message arrives from the queue. Protected by `CRON_SECRET`.
+- **`infra/generation-queue.yml`** - CloudFormation template: SQS FIFO queue + dead letter queue + Lambda SQS consumer + Lambda cron + EventBridge Scheduler (1-min rate). One-command deploy.
+- **`migrations/20261219000000_add_task_tracking.sql`** - Adds `task_id`, `status` (pending → processing → succeeded/failed/cancelled), `claimed_at` (worker lease), `attempts` (retry budget), `error` (debugging) columns to `generations` table. Partial indexes for fast pending lookup.
+
+#### Five Advancement Paths
+
+| #   | Path              | Trigger                                              | Latency | Survives                 |
+| --- | ----------------- | ---------------------------------------------------- | ------- | ------------------------ |
+| 1   | Client poll       | Browser `GET /api/generate/poll` every 3s            | 3s      | Tab open                 |
+| 2   | Visibility resume | Tab regains focus → re-check pending                 | 0s      | Tab switch               |
+| 3   | Queue kicker      | Browser `POST /api/generate/process` every 10s       | 10s     | Tab open                 |
+| 4   | EventBridge cron  | Lambda → `/api/cron/process-generations` every 1 min | 60s     | Everything               |
+| 5   | SQS → Lambda      | Message dispatched at task creation                  | ~1-5s   | Tab close, deploy, crash |
+
+#### Enterprise Properties
+
+- **Database-first**: Row persisted with `status='pending'` before any polling begins. Task is recoverable from moment of creation (Marsha's "the run is safe in Aurora either way").
+- **Leased processing**: `claimed_at` timestamp prevents duplicate workers. Lease expires after 2 min. Stale leases are reclaimed by cron or queue kicker (Marsha's `processing_claimed_at`).
+- **Retry budget**: `attempts` column, max 3. Transient errors (network, rate limit) don't burn attempts - the row is released back to `pending` for retry (Sherin's transient tolerance).
+- **Dead letter queue**: SQS DLQ captures messages that fail 3 times for investigation.
+- **Absolute timeout**: Generations pending > 10 min are permanently failed.
+- **Idempotent advancement**: Re-processing a succeeded row returns the cached result instantly. All five paths can safely race.
+- **Graceful degradation**: SQS is optional. Without it, client polling + cron still provide full recovery. With it, you get sub-5s server-side advancement.
+
+#### Quota Enforcement
+
+- **Caption quota gate**: `POST /api/caption` now checks generation count before calling Bedrock. Returns `429 QUOTA_EXCEEDED` when at limit - no Bedrock tokens burned.
+- **Studio Generate button disabled at quota**: Client-side quota check on mount. When 20/20 reached, button shows "Quota reached (20/20)" and is disabled. Amber message below: "Free tier limit reached."
+- **Share modal caption blocked at quota**: When `/api/caption` returns 429, the caption section shows "Free tier limit reached... Upgrade to unlock AI captions" in amber. Copy button hidden.
+- **Anon share access fix**: `migrations/20261219000001_fix_anon_share_access.sql` - adds `GRANT SELECT TO anon` + narrow RLS policy (`share_token IS NOT NULL`). Fixes `/share/{token}` and `/api/image/{id}` returning 404 for unlocked images.
+
+#### Share Page Improvements
+
+- **Share page text sizing**: Increased all text sizes - title `text-xl`, prompt `text-sm`, section headers `text-xs`, badges `text-xs`, footer `text-xs`.
+- **Share page image buttons removed**: Removed hover overlay with ExternalLink + Download buttons from the share page image. Clean image display.
+
+#### Landing Page Improvements
+
+- **Infrastructure section expanded**: Added Amazon SQS, AWS Lambda, and Amazon EventBridge icon cards (row 2). CloudFormation centered on row 3. Updated description to "Seven AWS services".
+- **Brand button shadow**: All brand-colored buttons (`bg-brand`) now have `shadow-lg shadow-brand/25` - hero, navbar, pricing, CTA, and share page "Try Monica Free" button.
+- **Hero pill redesign**: Square dot (`size-2 bg-brand`) before text. Arrow in a tinted box (`bg-brand/10`) flush with pill right edge. More spacing below pill (`mb-14`).
+- **New AWS icon components**: `InlineAmazonSQS`, `InlineAWSLambda`, `InlineAmazonEventBridge` added to `inline-stacks.tsx`.
+
+#### Modified Files
+
+- **`src/app/api/generate/route.ts`** - After creating Runway tasks, INSERT `generations` rows with `status='pending'`, `task_id`, `claimed_at=null`, `attempts=0`. Enqueues to SQS (best-effort). Returns `generations` array with DB IDs instead of raw `tasks` array.
+- **`src/app/api/generate/status/route.ts`** - Marked `@deprecated`. Kept for backward compatibility.
+- **`src/app/api/generate/save/route.ts`** - Marked `@deprecated`. Kept for backward compatibility.
+- **`src/app/dashboard/studio/page.tsx`** - On mount: checks DB for `status IN ('pending', 'processing')` → resumes polling. Queue kicker fires every 10s during generation. Visibility change handler re-checks on tab focus. `handleGenerate` uses new `generations` response shape and polls via `/api/generate/poll`.
+- **`.env.example`** - Added `CRON_SECRET` and `SQS_QUEUE_URL` (both optional).
+
+### Added
+
+- **Image loading states**: `src/components/image-with-loader.tsx` - shared component with centered spinner and "Loading…" / "Generating…" labels. Used in Studio results (shows "Generating…" while polling Runway), Production (`ProductionImage` sub-component), and References (`ReferenceCard` sub-component). Hover overlay buttons (Open, Download, Delete) are hidden until the image has loaded, preventing users from interacting with blank placeholders.
+- **SQS custom integration**: `SQS_QUEUE_URL` is now provided by an Amplify Gen 3 custom integration (`generation_queue`) instead of a plain `var set`. The integration connects the SQS FIFO queue ARN and grants the Amplify execution role `sqs:SendMessage` permission. Requires `full` role-permissions mode on the environment.
+- **Shared DeleteDialog component**: `src/components/delete-dialog.tsx` - reusable confirmation dialog with AlertTriangle icon, description text, Cancel/Delete buttons, and loading state. Used by Profile (delete account), Production (delete image), and References (delete reference).
+- **Favorite button in Studio results**: Heart icon in the results prompt metadata row. Toggles `favorite` boolean on the generation in DB. State loaded from DB on mount, reset on new generation.
+- **`has_reference` tracking**: New `boolean` column on `generations` table (migration `20261218000001_add_has_reference.sql`). Set to `true` when a reference image is sent to Runway for image-to-image generation. Used by Statistics page for accurate "References Used" count.
+- **Quota system**: Free tier limit of 20 successful image generations per user. `src/lib/credits/quota.ts` defines constants and token estimation functions. Profile page displays quota usage in a 2-column layout.
+- **Generation quota gate**: `POST /api/generate` counts successful generations (`s3_key != ''`) before allowing new ones. Returns `429` with `code: 'QUOTA_EXCEEDED'` when at limit. Fail-open on DB errors.
+- **Profile 2-column layout**: Profile page split into Profile (left 50%) and Quota (right 50%) columns matching Studio layout pattern. Quota panel shows Success Images (count / max), Prompt Tokens Used (estimated), and Caption Tokens Used (estimated).
+- **Download my data (GDPR/DSAR)**: `GET /api/profile/export` returns all user data (profile, generations, references) as a downloadable JSON file. Blue "Download my data" button on Profile page. Share tokens are redacted in export.
+
+### Changed
+
+- **Toast position**: Moved from bottom-right to top-center of screen (`fixed top-4 left-1/2 -translate-x-1/2`). Animation changed from `slide-in-from-right` to `slide-in-from-top`. Z-index raised to `9999` to always appear above dialogs.
+- **Toast for download+paste**: "Image downloaded & caption copied" notification moved out of ShareModal dialog into the global toast system. No longer causes dialog content shift.
+- **Share dialog stability**: Public link URL container uses `w-0 flex-1` truncation pattern + `overflow-hidden` on row and dialog content. Prevents dialog from widening when URL appears on unlock.
+- **Share buttons consolidated**: Removed share buttons from Studio image overlay, Studio prompt metadata, and Production image overlay. Sharing is now exclusively via "Share to Social Media" button in Production Actions column.
+- **Favorite buttons consolidated**: Removed favorite button from Production image overlay. Favorite is now via Actions column (Production) and prompt metadata row (Studio).
+- **Delete confirmation dialogs**: Replaced inline 2-click confirm pattern (Production) and direct delete (References) with proper confirmation dialogs matching the account deletion dialog style. All three pages now use the shared `DeleteDialog` component.
+- **Lock/Unlock button text**: Changed from "Lock"/"Unlock" to "Status-Locked"/"Status-Unlocked" for clarity in Production Actions column.
+- **Notes/Captions color**: Filled note slots changed from `v-blue` to `v-teal` (`#0ac5b3`) to visually distinguish from the Unlock button.
+- **Notes dialog textarea**: Increased from 6 rows to 12 rows. Replaced `Textarea` component with plain `<textarea>` using `border-border bg-background` to fix double-border issue.
+- **Platform · Format display**: Changed separator from middle dot (`·`) to em dash (`-`) in Production Image Data section.
+- **Profile page layout**: Compact redesign - photo reduced from 160px to 128px. Google account row moved inline below name input (removed separate bordered section). Both name and email fields use identical `border-border bg-background` containers.
+- **Profile Save button**: Icon-only (`Save` icon, `size={16}`), always active (not disabled when name matches saved), solid primary color (`bg-primary text-primary-foreground`).
+- **Profile ShieldCheck indicator**: Icon-only box (`size={16}`), solid green (`bg-v-green text-primary-foreground`), non-interactive.
+- **Quota panel icons**: `ImagePlay` (green) for Success Images, `BotMessageSquare` (purple) for Prompt Tokens, `Bot` (teal) for Caption Tokens. Icons sized at 28px to match title + description height.
+- **Studio favorite button**: Changed from text label ("Favorite"/"Favorited") to icon-only heart button in results prompt metadata row.
+- **Loading states standardized**: Production, Statistics (loading + empty), and References loading spinners changed from `py-20`/`py-16` padding to `min-h-[50vh]` for proper vertical centering. All use `Loader2 size={24} animate-spin text-primary`.
+- **Statistics "References Used"**: Now counts successful generations with `has_reference=true` and `s3_key` present (image saved to S3), instead of counting `references` table rows with `source='studio'`. Accurately reflects images that used a reference in Runway.
+
+### Removed
+
+- **ShareModal from Studio**: Studio no longer has its own ShareModal, `shareIndex`, `shareTokens`, or `toggleLock`. Sharing is production-only.
+- **Unused imports cleaned**: Removed `Share2` from Studio, `AlertTriangle` from Production/References/Profile (moved to shared component), `Button` from References, `Input` from Profile, `Textarea` from Production.
+- **Vercel Dark Ghostty theme**: Full design system overhaul - exact palette (#000000 bg, #EDEDED fg, #1A1A1A cards, #2E2E2E borders), brand color `#FF9CE9` replaces default blue everywhere.
+- **Vercel semantic color palette**: 16 custom Tailwind colors as CSS variables (`v-red`, `v-green`, `v-amber`, `v-blue`, `v-purple`, `v-teal` + bright variants). Social media hover colors use Vercel palette.
+- **Geist font family**: Geist Sans + Geist Mono loaded via `geist` npm package with `next/font` integration. Applied globally via CSS variables.
+- **PWA manifest**: `public/manifest.json` with 192px + 512px icons, theme color, background color, standalone display mode.
+- **Favicon set**: Complete favicon suite - `favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`, `android-chrome-192x192.png`, `android-chrome-512x512.png`.
+- **robots.txt**: Allows all crawlers, points to sitemap (SEO for public share pages).
+- **Loading states**: 5 route-level `loading.tsx` files for Studio, Production, References, Statistics, and Profile - centered spinner with `Loader2` animation.
+- **Dashboard error boundary**: `src/app/dashboard/error.tsx` with shadcn Button for retry.
+- **Global error boundary**: `src/app/global-error.tsx` catches root-level crashes.
+- **Accessibility**: 20+ `aria-label` attributes added to icon-only buttons across sidebar, studio, production, share modal, and share page.
+- **Studio results image sizing**: Fixed `w-[30%]` width with `min-h-[280px]` for consistent result cards regardless of image aspect ratio. Meta section shows resolution, prompt uses 10px font, Share button aligned right on same line.
+- **Share modal improvements**: Wider `max-w-lg`, stacked platform sections, `pr-8` header clearance for close button, scroll overflow for long content.
+- **Delete confirmation**: 2-click delete confirmation on Production page - first click reveals "Confirm?" state, second click executes deletion.
+
+### Changed
+
+- **Theme**: Replaced default Next.js styling with Vercel Dark Ghostty color scheme. Sharp 0px border radius on all components.
+- **Social media sharing**: Share modal platforms use Vercel semantic colors on hover (`v-blue` for Facebook/LinkedIn, `v-red` for Pinterest/YouTube, `v-amber` for Snapchat, `v-purple` for Instagram/TikTok, `v-bright-black` for X).
+- **Generation parallelism**: Nova variation calls now use `Promise.all()` instead of sequential Bedrock calls - reduces 4-variation generation from 8-20s to 2-5s.
+- **Studio skeleton**: Loading skeleton shown in Studio while `loadLatestGenerations()` runs on mount, instead of blank results panel.
+- **Share page OG image**: URL is now absolute (`https://host/api/image/{id}`) using request headers, ensuring social media crawlers can resolve rich previews.
+- **Landing page**: Corrected "13 social sizes" → "75 social media sizes" everywhere.
+
+### Removed
+
+- **Radix UI**: Fully removed - Dialog and Tooltip use Base UI (`@base-ui/react`), remaining components are plain HTML + shadcn/ui.
+- **Dead code**: 4 unused variable lint warnings removed (dead imports and unused parameters).
+
+### Security
+
+- **Zero lint errors**: ESLint passes with 0 warnings, 0 errors.
+- **Zero type errors**: TypeScript strict mode, `pnpm build` passes clean.
+
+---
+
+- **Social media sharing**: Share generated images directly to 8 platforms from Studio results and Production page.
+  - **X, Facebook, LinkedIn, Pinterest**: One-click sharing via platform share URLs - opens the platform's compose/share dialog with pre-filled caption and image link.
+  - **Instagram, TikTok, Snapchat, YouTube**: Download image + copy caption to clipboard - for platforms that require native apps.
+  - **Web Share API**: Native share sheet on mobile devices when available.
+- **Share API**: `POST /api/share` creates a unique share token for a generation, `DELETE /api/share` revokes it. Ownership-verified - users can only share their own images.
+- **Public share page**: `/share/{token}` with Open Graph and Twitter Card meta tags for rich social media previews (title, description, image dimensions). Server-rendered with ISR (`revalidate: 3600`) to keep presigned S3 URLs fresh.
+- **ShareModal component**: Reusable modal with 8 platform buttons, share link with copy, caption preview with copy, download button, and native share support. Used in both Studio and Production.
+- **Share button on Studio results**: Each generated image has a share icon in the hover overlay and a "Share" link in the metadata footer. Requires the image to be saved to DB first (tracked via generation IDs).
+- **Share button on Production page**: Replaced 8 non-functional social media icon buttons with a single working "Share to Social Media" button that opens the ShareModal.
+- **Connection page revamp**: Complete rewrite - now explains how sharing works across platforms, categorized into "One-Click Sharing" (web share URLs) and "Download + Paste" (native app required), with platform descriptions and share link documentation.
+- **Migration**: `20261217100000_add_share_token.sql` - adds `share_token` column (unique, partial index) to `generations` table.
+- **Profile page**: Editable profile with real-time sidebar sync.
+  - **Profile photo upload**: Upload to S3 at `profile-photo/{userId}/avatar.{ext}` via presigned URL. Camera button overlay, loading spinner, instant preview.
+  - **Display name editing**: Always-open input with Save button, persists to `profiles` table via `PATCH /api/profile`.
+  - **Google account status**: InlineGoogle icon with email and "Connected" badge.
+  - **Real-time sidebar sync**: ProfileContext in `auth-provider.tsx` - name and photo changes reflect in sidebar instantly without page reload.
+- **Profile API**: `GET /api/profile` returns profile with fresh presigned avatar URL (S3 key → presigned URL resolution). `PATCH /api/profile` upserts name and avatar with validation.
+- **Profile photo API**: `POST /api/profile/photo` returns presigned S3 PUT URL for direct browser upload under `profile-photo/{userId}/avatar.{ext}`.
+- **Lock/Unlock image system**: Two-link architecture for generated images.
+  - **Private link**: `/share/{token}` with presigned S3 URL (auto-expires 24 hours). For preview only.
+  - **Public link**: `/api/image/{generationId}` - permanent server-side proxy that streams from S3. Controlled by `share_token`: locked (NULL) returns 403, unlocked streams with `Cache-Control: public, max-age=86400`.
+  - **Lock/Unlock button**: In Production page actions and ShareModal. Default state is locked (green). Unlock (blue) creates share token, Lock revokes it.
+- **Public image proxy**: `GET /api/image/[id]` - streams images from S3 via IAM auth. Checks `share_token` for access control. Returns proper `Content-Type` and cache headers. Falls back to `image_url` redirect if no `s3_key`.
+- **Statistics page icons**: Replaced 11 custom SVG icons with Lucide icons (BadgeCheck, HeartPlus, Shapes, MousePointerClick, Blend, ChartLine, MessagesSquare, PencilRuler, Rocket, StarHalf, Crosshair). Removed 11 icon files from `src/components/icons/`.
+- **Studio results batch loading**: On mount, loads only the last generation batch (same minute timestamp) instead of hardcoded last 4. If you generated 1 image, shows 1; if 3, shows 3.
+- **Click tracking**: `GET /api/image/[id]` increments `click_count` on each external view. Owner views are excluded (checks session user ID ≠ generation owner_id). Atomic increment via `increment_click_count` Postgres function (security definer, bypasses RLS).
+- **Migration**: `20261217300000_add_click_count.sql` - adds `click_count` column and `increment_click_count(uuid)` function to `generations` table.
+- **Delete account**: Button on Profile page with confirmation dialog. Two-phase GDPR-compliant deletion: (1) snapshot aggregate stats to `admin_account_tombstones`, (2) delete profile row (FK CASCADE wipes generations + references).
+- **GDPR tombstone table**: `admin_account_tombstones` - standalone table with NO foreign keys. Stores only user UUID (dead reference after deletion), deletion timestamp, and aggregate stats JSONB (generation counts, click totals, platform/vibe/mood breakdowns). No PII, no prompts, no images. RLS enabled with no policies (admin-only reads).
+- **Migration**: `20261217400000_admin_account_tombstones.sql` - creates tombstone table with indexes.
+- **Dashboard error boundary**: `src/app/dashboard/error.tsx` - catches page crashes, shows "Something went wrong" with retry button.
+- **Global error boundary**: `src/app/global-error.tsx` - catches root-level crashes.
+- **Toast notification system**: `src/components/toast.tsx` - ToastProvider context with 4 types (success, error, warning, info). Auto-dismiss after 3s. Used in Profile page for save/upload/delete feedback.
+- **Fire-and-poll generation**: 3-phase architecture - `/api/generate` (prompt + create task), `/api/generate/status` (poll task), `/api/generate/save` (persist to DB + S3). Eliminates the 60s Amplify function timeout.
+- **References page**: Real upload with presigned S3 URLs (browser-direct, bypasses 6MB body cap), photo grid with thumbnails, source badges (Upload/Studio), download, delete, stats bar.
+- **References API**: `POST /api/references` (presigned upload URL + DB row), `GET /api/references` (list with download URLs), `DELETE /api/references?id=` (DB + S3 cleanup).
+- **Pick from References in Studio**: Browse and select reference images from the user's library for image-to-image generation.
+- **Studio auto-save to References**: Product photos uploaded in Studio automatically save to References with "Studio" source badge.
+- **Studio results persistence**: Latest generations load from DB on page reload - no blank results panel after refresh.
+- **Note dialog on Production page**: 10 note slots per generation, stored as JSON in the `notes` text column. Click to open dialog with textarea, Save/Cancel/Delete buttons. Backward-compatible with legacy single-text notes.
+- **CSS type declaration**: `src/types/css.d.ts` for `*.css` module imports.
+
+### Changed
+
+- **ShareModal layout**: Compact 2-column platform grid (One-Click Share + Download + Paste side by side, icons only with tooltips). Private Link section with "Auto expired 24 hours" note. Public Link section with copy + lock/unlock icon buttons (fixed 32×32, no text - prevents dialog sway). Share button always visible (disabled when locked).
+- **ShareModal link flow**: One-Click Share platforms now use the permanent public link (`/api/image/{id}`) instead of presigned share page URL. Social media OG embeds never expire.
+- **Share page OG tags**: Point to `/api/image/{generationId}` (permanent proxy) instead of presigned S3 URL. Removed `revalidate: 3600` - URLs are permanent.
+- **Production page colors**: Lock (green `#33cc66`), Unlock (blue `#33aaff`), Favorite (yellow `#eab308`), Share (brand purple `#ce55f6`). Notes/Captions filled uses blue `#33aaff`.
+- **Studio results image sizing**: Fixed `w-[20%] h-full object-cover` matching Production page - all images same size regardless of ratio.
+- **Studio lock/unlock**: ShareModal in Studio now has working lock/unlock with `shareTokens` state array, loaded from DB on mount.
+- **Sidebar profile**: Uses `useProfile()` hook instead of static `useAuth()`. Shows email instead of "Free Plan". Photo and name update in real-time when changed on Profile page.
+- **Profile box**: Compact layout - photo (80×80) left + name input right, Google section below with InlineGoogle icon + email + "Connected" badge. Removed "About Monica" section.
+- **Profile avatar storage**: Stores S3 key (not presigned URL) in `profiles.avatar_url`. `GET /api/profile` resolves to fresh presigned URL on each request - avatars never expire in DB.
+
+### Fixed
+
+- **Notes deletion not persisting**: Deleting a note in Production appeared to work in the UI but the note reappeared after page reload. Root cause: `saveNotes()` read from stale React state closure (pre-update `items` array) via a 50ms setTimeout hack. Fixed by returning the computed notes string directly from `updateNotes()` and passing it to `saveNotesToDb()` - no stale closure, no setTimeout.
+- **Gateway Timeout error**: Root cause was Amplify's 60s Lambda timeout. Replaced single JSON response with fire-and-poll pattern - each request completes in <15s.
+- **DB permission denied (42501)**: `createClientFromEnv()` runs as `anon` - has no grants. Fixed by using `webTokenProvider: () => accessToken` to create a per-request client that runs as `authenticated`.
+- **Missing DB grants**: Added migration `20261216140000_fix_grants.sql` to grant CRUD on all tables to `authenticated` role (original migrations were applied before grants were added).
+- **Google OAuth `invalid_client`**: `${env:}` reference for `clientId` not supported - reverted to hardcoded value.
+
+### Security
+
+- **Lock/Unlock access control**: Public image proxy (`/api/image/[id]`) checks `share_token` existence before serving. Locked images return 403.
+- **Avatar URL validation**: `PATCH /api/profile` only accepts `avatar_url` values starting with `profile-photo/` - prevents SSRF and stored XSS via arbitrary URLs.
+- **Profile upsert**: Uses Postgres `UPSERT` (on conflict) instead of SELECT → INSERT race condition pattern.
+- **Blob URL cleanup**: `URL.revokeObjectURL()` called after profile photo upload completes - prevents memory leaks.
+- **AbortController on fetch**: Profile page data fetch uses `AbortController` with cleanup on unmount - prevents state updates on unmounted components.
+- **Share API ownership verification**: All share token create/delete operations verify `owner_id` matches the authenticated user - prevents users from sharing or revoking other users' images.
+- **Share token entropy**: 128-bit cryptographically random tokens via `crypto.randomBytes(16).toString('base64url')` - 22 chars, URL-safe.
+- **Share page column restriction**: Public share page queries only the columns needed for display (platform, format, ratio, dimensions, prompt, vibes, moods, purpose) - does not expose `owner_id`, `notes`, `s3_key`, or other internal fields.
+- **No anonymous RLS policy**: Share page uses server-side backend client (service role) - no anon SELECT policy on `generations` table, preventing enumeration of shared images.
+- **Auth on `/api/generate`**: Returns 401 if not signed in - prevents unauthenticated credit burn on Bedrock + Runway.
+- **Path validation on `/api/image`**: Only allows `output/` and `input/` prefixes, blocks path traversal (`..`, `//`).
+- **Path validation on `/api/image/[id]`**: Blocks `..` in generation ID parameter.
+- **GDPR tombstone**: Account deletion snapshots aggregate stats (numbers only, no PII) into `admin_account_tombstones` before FK CASCADE wipes user data. Tombstone table has NO foreign keys - survives all cascades. Following BabySea's tombstone pattern.
+- **Click tracking excludes owner**: `increment_click_count` only fires when viewer session user ID differs from generation `owner_id`. Prevents self-inflation of click counts.
+
+## [0.1.0] - 2026-12-16
+
+### Added
+
+- **Studio page**: Upload a product photo or describe a scene, pick vibes (up to 2), moods (up to 2), purpose, and social media size, then generate up to 4 variations
+- **Prompt engineering**: Amazon Nova 2 Lite via Bedrock Converse API translates vibe/mood/purpose into optimized generation prompts (`src/lib/llms/bedrock.ts`, `src/lib/prompt-engineering/prompt-builder.ts`)
+- **Image generation**: Runway integration with frontier model auto-routing (`src/lib/generative-media/runway.ts`)
+- **Social media templates**: 13 platform sizes with auto-set ratio and resolution: Instagram (Post, Story, Landscape), TikTok, YouTube (Thumbnail, Shorts), Facebook (Post, Story, Cover), Pinterest, X, LinkedIn, Marketplace
+- **Vibes system**: 10 preset aesthetic styles: Minimal, Cozy, Bold, Luxe, Playful, Natural, Editorial, Retro, Neon, Clean
+- **Moods system**: 8 emotional tones: Warm, Cool, Energetic, Calm, Dramatic, Dreamy, Fresh, Moody
+- **Purposes system**: 6 content purposes: Product Launch, Sale, Seasonal, Lifestyle, Behind the Scenes, Announcement
+- **Variation modes**: Product (consistent styling) and Explore (diverse interpretations), 1-4 variations
+- **Dashboard layout**: Sidebar navigation with Studio, Production, References, Connection, Profile pages
+- **Production page**: Gallery view with masonry layout for generated images
+- **References page**: Uploaded product photo library
+- **Connection page**: Social media connection management (placeholder)
+- **Profile page**: User profile settings (placeholder)
+- **Collapsible prompt input**: Optional text prompt, hidden by default
+- **Collapsible image upload**: Optional product photo upload with drag-and-drop, hidden by default
+- **Copy prompt**: Copy generated prompts to clipboard from results panel
+- **Download**: Direct download of generated images
+- **AWS Amplify Gen 3**: `amplify.jsonc` config, `.amplifyignore`, pnpm install command for Amplify build service
+- **GitLab CI/CD**: Full pipeline: format, lint, build, SAST, dependency scanning, secret detection, Gitleaks
+- **SAST ruleset**: Custom `.gitlab/sast-ruleset.toml` to disable false-positive SSRF taint rule on client-side fetch
+- **AWS Agent Toolkit**: `.mcp.json` with AWS MCP server, `aws-amplify` (v3) and `amazon-bedrock` (v10) skills installed in `.aws-skills/`
+- **Prettier**: Code formatting with `singleQuote` + `trailingComma: "all"`
+- **pnpm workspace**: `pnpm-workspace.yaml` with catalog pinned dependencies

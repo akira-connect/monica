@@ -1,0 +1,9 @@
+title = "Monica gitleaks config"
+
+[allowlist]
+description = "Allow Monica CI placeholder examples."
+regexTarget = "match"
+regexes = [
+  '''BEDROCK_TOKEN=\n''',
+  '''RUNWAYML_API_SECRET=\n''',
+]

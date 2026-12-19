@@ -1,0 +1,242 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Monica Enterprise Generation Infrastructure.
+  SQS queue + EventBridge Scheduler for reliable async image generation.
+
+# ═══════════════════════════════════════════════════════════
+# USAGE:
+#   aws cloudformation deploy \
+#     --template-file infra/generation-queue.yml \
+#     --stack-name monica-generation \
+#     --parameter-overrides \
+#       AppUrl=https://your-app.amplify.app \
+#       CronSecret=your-secret-here \
+#     --capabilities CAPABILITY_IAM
+#
+# OUTPUTS:
+#   SQS_QUEUE_URL   → set in Amplify env vars
+#   CRON_SECRET     → set in Amplify env vars (backend scope)
+# ═══════════════════════════════════════════════════════════
+
+Parameters:
+  AppUrl:
+    Type: String
+    Description: The base URL of the Monica app (e.g., https://monica.amplify.app)
+  CronSecret:
+    Type: String
+    Description: Shared secret for cron/queue endpoint authentication
+    NoEcho: true
+  Environment:
+    Type: String
+    Default: production
+    AllowedValues: [production, staging]
+
+Resources:
+
+  # ── SQS FIFO Queue ─────────────────────────────────────────
+  # FIFO ensures ordered processing per user (MessageGroupId = userId)
+  # and deduplication by generationId (MessageDeduplicationId).
+  GenerationQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub 'monica-generations-${Environment}.fifo'
+      FifoQueue: true
+      ContentBasedDeduplication: false  # We provide explicit dedup IDs
+      VisibilityTimeout: 180            # 3 min - matches worker processing time
+      MessageRetentionPeriod: 86400     # 24 hours
+      ReceiveMessageWaitTimeSeconds: 10 # Long polling
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt GenerationDLQ.Arn
+        maxReceiveCount: 3              # Match MAX_ATTEMPTS
+
+  # ── Dead Letter Queue ──────────────────────────────────────
+  # Messages that fail MAX_ATTEMPTS times land here for investigation.
+  GenerationDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub 'monica-generations-dlq-${Environment}.fifo'
+      FifoQueue: true
+      MessageRetentionPeriod: 1209600   # 14 days
+
+  # ── Lambda: SQS Consumer ───────────────────────────────────
+  # Processes SQS messages by calling the app's /api/queue/process-generation endpoint.
+  # This is a thin forwarder - all business logic is in the Next.js route.
+  SQSConsumerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub 'monica-sqs-consumer-${Environment}'
+      Runtime: nodejs20.x
+      Handler: index.handler
+      Timeout: 180
+      MemorySize: 256
+      Environment:
+        Variables:
+          APP_URL: !Ref AppUrl
+          CRON_SECRET: !Ref CronSecret
+      Code:
+        ZipFile: |
+          const https = require('https');
+          const http = require('http');
+          exports.handler = async (event) => {
+            const results = [];
+            for (const record of event.Records) {
+              const body = JSON.parse(record.body);
+              const url = new URL('/api/queue/process-generation', process.env.APP_URL);
+              const mod = url.protocol === 'https:' ? https : http;
+              const result = await new Promise((resolve, reject) => {
+                const req = mod.request(url, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${process.env.CRON_SECRET}`,
+                  },
+                }, (res) => {
+                  let data = '';
+                  res.on('data', (chunk) => data += chunk);
+                  res.on('end', () => resolve({ statusCode: res.statusCode, body: data }));
+                });
+                req.on('error', reject);
+                req.write(JSON.stringify(body));
+                req.end();
+              });
+              results.push(result);
+            }
+            // Throw if any failed - SQS will retry
+            const failures = results.filter(r => r.statusCode >= 500);
+            if (failures.length > 0) {
+              throw new Error(`${failures.length} messages failed processing`);
+            }
+            return { processed: results.length };
+          };
+      Role: !GetAtt SQSConsumerRole.Arn
+
+  # Lambda execution role
+  SQSConsumerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'monica-sqs-consumer-role-${Environment}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: SQSAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                Resource: !GetAtt GenerationQueue.Arn
+
+  # SQS → Lambda trigger
+  SQSEventSourceMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt GenerationQueue.Arn
+      FunctionName: !Ref SQSConsumerFunction
+      BatchSize: 1              # Process one at a time for predictable timing
+      MaximumBatchingWindowInSeconds: 0  # No batching - process immediately
+      Enabled: true
+
+  # ── EventBridge Scheduler: Cron Safety Net ─────────────────
+  # Hits /api/cron/process-generations every minute as the ultimate
+  # safety net. Even if SQS + Lambda + client polling all fail,
+  # this will catch any orphaned pending generations.
+  CronSchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'monica-cron-scheduler-role-${Environment}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: InvokeLambda
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt CronFunction.Arn
+
+  CronFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub 'monica-cron-${Environment}'
+      Runtime: nodejs20.x
+      Handler: index.handler
+      Timeout: 60
+      MemorySize: 128
+      Environment:
+        Variables:
+          APP_URL: !Ref AppUrl
+          CRON_SECRET: !Ref CronSecret
+      Code:
+        ZipFile: |
+          const https = require('https');
+          const http = require('http');
+          exports.handler = async () => {
+            const url = new URL('/api/cron/process-generations', process.env.APP_URL);
+            url.searchParams.set('secret', process.env.CRON_SECRET);
+            const mod = url.protocol === 'https:' ? https : http;
+            return new Promise((resolve, reject) => {
+              const req = mod.get(url, (res) => {
+                let data = '';
+                res.on('data', (chunk) => data += chunk);
+                res.on('end', () => resolve({ statusCode: res.statusCode, body: data }));
+              });
+              req.on('error', reject);
+            });
+          };
+      Role: !GetAtt CronFunctionRole.Arn
+
+  CronFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'monica-cron-role-${Environment}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+  CronSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub 'monica-process-generations-${Environment}'
+      Description: Sweep pending generations every minute (safety net)
+      ScheduleExpression: 'rate(1 minute)'
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !GetAtt CronFunction.Arn
+        RoleArn: !GetAtt CronSchedulerRole.Arn
+
+Outputs:
+  QueueUrl:
+    Description: SQS Queue URL - set as SQS_QUEUE_URL in Amplify env vars
+    Value: !Ref GenerationQueue
+  QueueArn:
+    Description: SQS Queue ARN
+    Value: !GetAtt GenerationQueue.Arn
+  DLQUrl:
+    Description: Dead Letter Queue URL - monitor for failed messages
+    Value: !Ref GenerationDLQ
+  CronFunctionArn:
+    Description: Cron Lambda ARN
+    Value: !GetAtt CronFunction.Arn

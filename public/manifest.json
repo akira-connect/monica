@@ -1,0 +1,31 @@
+{
+  "name": "Monica: Zero-Effort AI Product Photography",
+  "short_name": "Monica",
+  "description": "Pick your vibes, set the mood, and share product photos instantly.",
+  "start_url": "/dashboard/studio",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#FF9CE9",
+  "icons": [
+    {
+      "src": "/favicon/favicon-16x16.png",
+      "sizes": "16x16",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon/favicon-32x32.png",
+      "sizes": "32x32",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

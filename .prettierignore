@@ -1,0 +1,8 @@
+.next
+.pnpm-store
+.amplify
+node_modules
+dist
+next-env.d.ts
+pnpm-lock.yaml
+.aws-skills

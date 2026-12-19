@@ -1,0 +1,167 @@
+include:
+  - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/SAST-IaC.gitlab-ci.yml
+  - template: Jobs/Dependency-Scanning.gitlab-ci.yml
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+
+stages:
+  - verify
+  - test
+  - security
+  - build
+
+workflow:
+  name: '$CI_PIPELINE_SOURCE: $CI_COMMIT_REF_NAME ($CI_COMMIT_SHORT_SHA)'
+  auto_cancel:
+    on_new_commit: interruptible
+    on_job_failure: all
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "external_pull_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
+variables:
+  GIT_DEPTH: '50'
+  AST_ENABLE_MR_PIPELINES: 'true'
+  GITLAB_ADVANCED_SAST_ENABLED: 'true'
+  SECURE_LOG_LEVEL: warn
+  SAST_EXCLUDED_PATHS: '.next,.pnpm-store,.amplify,dist,build,node_modules,public,.aws-skills'
+  DS_EXCLUDED_PATHS: '.next,.pnpm-store,.amplify,dist,build,node_modules,public,.aws-skills'
+  SECRET_DETECTION_EXCLUDED_PATHS: '.next,.pnpm-store,.amplify,dist,build,node_modules,public,.aws-skills'
+  SECRET_DETECTION_HISTORIC_SCAN: 'true'
+  PNPM_VERSION: '11.7.0'
+  PNPM_INSTALL_FLAGS: --frozen-lockfile --ignore-scripts
+  PNPM_CONFIG_MINIMUM_RELEASE_AGE: '0'
+  # CI placeholders - Monica only needs these at runtime, not at build time
+  AWS_REGION: us-east-1
+  BEDROCK_MODEL_ID: us.amazon.nova-lite-v1:0
+  BEDROCK_TOKEN: ci_bedrock_token
+  RUNWAYML_API_SECRET: ci_runway_api_secret
+
+default:
+  interruptible: true
+  retry:
+    max: 1
+    when:
+      - runner_system_failure
+      - stuck_pending_with_matching_runners
+      - stuck_pending_no_matching_runners
+      - no_updates_running
+      - no_updates_canceling
+
+gemnasium-dependency_scanning:
+  stage: security
+  allow_failure: false
+  when: always
+
+semgrep-sast:
+  stage: security
+  allow_failure: false
+  when: always
+
+gitlab-advanced-sast:
+  stage: security
+  allow_failure: false
+  when: always
+
+kics-iac-sast:
+  stage: security
+  allow_failure: false
+  when: always
+
+secret_detection:
+  stage: security
+  variables:
+    GIT_DEPTH: '0'
+  allow_failure: false
+  when: always
+
+.pnpm-job:
+  image: node:24-bookworm
+  when: always
+  cache:
+    key:
+      files:
+        - pnpm-lock.yaml
+      prefix: pnpm-${CI_COMMIT_REF_SLUG}
+    paths:
+      - .pnpm-store/
+  before_script:
+    - corepack enable
+    - corepack prepare pnpm@$PNPM_VERSION --activate
+    - pnpm config set store-dir .pnpm-store
+    - pnpm install $PNPM_INSTALL_FLAGS
+
+verify:format:
+  description: Check code formatting with Prettier
+  stage: verify
+  extends: .pnpm-job
+  needs: []
+  timeout: 10m
+  script:
+    - pnpm format
+
+verify:lint:
+  description: Run ESLint static analysis
+  stage: verify
+  extends: .pnpm-job
+  needs: []
+  timeout: 10m
+  script:
+    - |
+      if node -e "const pkg=require('./package.json'); process.exit(pkg.scripts?.lint ? 0 : 1)"; then
+        pnpm lint
+      else
+        echo 'No lint script; skipping.'
+      fi
+
+build:app:
+  description: Build the Next.js application
+  stage: build
+  extends: .pnpm-job
+  needs: []
+  timeout: 15m
+  script:
+    - pnpm build
+
+package:check:
+  description: Gate - all verify and build jobs passed
+  stage: build
+  image: node:24-bookworm
+  cache: []
+  needs:
+    - verify:format
+    - verify:lint
+    - build:app
+  script:
+    - echo 'Package checks passed.'
+
+dependency:audit:
+  description: Audit production dependencies for vulnerabilities
+  stage: security
+  extends: .pnpm-job
+  timeout: 10m
+  needs: []
+  script:
+    - pnpm audit --prod --audit-level=high
+  allow_failure: true
+
+secret:scan:
+  description: Scan for leaked secrets with Gitleaks
+  stage: security
+  variables:
+    GIT_DEPTH: '0'
+  image:
+    name: zricethezav/gitleaks:v8.28.0
+    entrypoint: ['']
+  allow_failure: false
+  when: always
+  timeout: 5m
+  needs: []
+  script:
+    - gitleaks detect --source . --no-banner --redact
