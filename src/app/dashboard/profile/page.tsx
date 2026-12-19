@@ -36,6 +36,9 @@ export default function ProfilePage() {
   const [photoUrl, setPhotoUrl] = useState(user?.image || '');
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  /** Tracks whether the user has explicitly saved name/photo this session.
+   *  When true, the mount fetch won't overwrite the optimistic context update. */
+  const userEditedRef = useRef(false);
 
   // Loading profile from DB
   const [saving, setSaving] = useState(false);
@@ -49,7 +52,9 @@ export default function ProfilePage() {
   const [promptTokens, setPromptTokens] = useState(0);
   const [captionTokens, setCaptionTokens] = useState(0);
 
-  // Fetch profile from DB on mount to get persisted avatar_url & name
+  // Fetch profile from DB on mount to get persisted avatar_url & name.
+  // Skip context updates if the user has already edited this session
+  // (prevents flicker from stale DB data overwriting optimistic updates).
   useEffect(() => {
     const controller = new AbortController();
     fetch('/api/profile', { signal: controller.signal })
@@ -60,12 +65,16 @@ export default function ProfilePage() {
       .then((data) => {
         if (data.avatar_url) {
           setPhotoUrl(data.avatar_url);
-          updateProfile({ image: data.avatar_url });
+          if (!userEditedRef.current) {
+            updateProfile({ image: data.avatar_url });
+          }
         }
         if (data.name) {
           setName(data.name);
           setSavedName(data.name);
-          updateProfile({ name: data.name });
+          if (!userEditedRef.current) {
+            updateProfile({ name: data.name });
+          }
         }
       })
       .catch((e) => {
@@ -166,6 +175,7 @@ export default function ProfilePage() {
           const profile = await profileRes.json();
           if (profile.avatar_url) {
             setPhotoUrl(profile.avatar_url);
+            userEditedRef.current = true;
             updateProfile({ image: profile.avatar_url });
             toast('Photo updated');
           }
@@ -193,6 +203,7 @@ export default function ProfilePage() {
       });
       if (res.ok) {
         setSavedName(name.trim());
+        userEditedRef.current = true;
         updateProfile({ name: name.trim() });
         toast('Name saved');
       }
