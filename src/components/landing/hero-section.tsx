@@ -17,7 +17,7 @@ export function HeroSection() {
         {/* Badge */}
         <div className="mb-8 flex justify-center sm:mb-14">
           <Link
-            href="https://builder.aws.com/content/xxxxx/xxxxx"
+            href="https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography"
             target="_blank"
             rel="noopener noreferrer"
             className="group inline-flex items-center rounded-full border border-landing-border bg-landing-glass backdrop-blur-sm transition-colors hover:border-brand/30"

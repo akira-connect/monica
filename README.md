@@ -12,7 +12,7 @@ Zero-effort AI product photography with agentic prompt engineering and captions,
 
 [![Website](https://custom-icon-badges.demolab.com/badge/live-website-CE55F6?style=for-the-badge&logo=monica1)](https://monica.amplify.app)
 [![Demo](https://custom-icon-badges.demolab.com/badge/video-demo-FF0000?style=for-the-badge&logo=youtube2)](https://youtu.be/xxxxx)
-[![Blog](https://custom-icon-badges.demolab.com/badge/builder-blog-000000?style=for-the-badge&logo=aws&logoColor=white)](https://builder.aws.com/content/xxxxx/xxxxx)
+[![Blog](https://custom-icon-badges.demolab.com/badge/builder-blog-000000?style=for-the-badge&logo=aws&logoColor=white)](https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography)
 [![License](https://custom-icon-badges.demolab.com/badge/license-apache_2.0-059669?style=for-the-badge&logo=apache&logoColor=white)](LICENSE)
 
 <br/>

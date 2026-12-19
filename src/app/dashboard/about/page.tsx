@@ -74,7 +74,7 @@ const TECH_STACK = [
 const LINKS = [
   {
     label: 'About',
-    href: 'https://builder.aws.com/content/xxxxx/xxxxx',
+    href: 'https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography',
     icon: Hammer,
   },
   {

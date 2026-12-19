@@ -7,7 +7,10 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 
 const NAV_LINKS = [
-  { label: 'About', href: 'https://builder.aws.com/content/xxxxx/xxxxx' },
+  {
+    label: 'About',
+    href: 'https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography',
+  },
   { label: 'Demo', href: 'https://youtu.be/xxxxx' },
   { label: 'How it works', href: '#how-it-works' },
   { label: 'Features', href: '#features' },
