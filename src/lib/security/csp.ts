@@ -6,20 +6,29 @@
  * The CSP applies to HTML responses; JSON API responses under /api/*
  * receive Cache-Control headers via API_SECURITY_HEADERS.
  *
- * External connections:
+ * External connections (browser-side):
  *   - Amplify Gen 3 Backend (auth, database, storage)
  *   - Amazon S3 presigned URLs (generated images, profile photos, references)
  *   - Google OAuth (profile photos via lh3.googleusercontent.com)
  *
  * All AI inference (Bedrock, Runway) happens server-side only.
+ * Generated images are copied to S3, but fallback image_url from Runway
+ * CDNs (CloudFront distributions) can render directly in <img> tags,
+ * hence img-src uses `https:`.
  */
 
 const isProduction = process.env.NODE_ENV === 'production';
 
 // ── Amplify Gen 3 Backend ───────────────────────────────
 // The browser client connects to this URL for auth, database, and storage.
-// Value is inlined at build time via next.config.mjs env.
+// Value is inlined at build time via next.config.ts env.
 const AMPLIFY_BACKEND_URL = process.env.AMPLIFY_BACKEND_URL || '';
+
+// ── S3 Bucket ───────────────────────────────────────────
+// Presigned URLs use virtual-hosted style: https://{bucket}.s3.{region}.amazonaws.com
+// Derive CSP domains from env so they always match the actual bucket.
+const BUCKET_NAME = process.env.BUCKET_NAME || '';
+const BUCKET_REGION = process.env.BUCKET_REGION || 'us-east-1';
 
 // ── Allowed Domains ─────────────────────────────────────
 
@@ -30,21 +39,25 @@ const AMPLIFY_BACKEND_URL = process.env.AMPLIFY_BACKEND_URL || '';
 const AWS_DOMAINS = [
   'https://monica.amplify.app',
   'https://monica.backend.amplify.app',
-  'https://*.amplify.app', // deployment preview URLs (e.g. 4w4efgj4pd--monica.amplify.app)
+  'https://*.amplify.app',
   'https://s3.us-east-1.amazonaws.com',
   'https://s3.amazonaws.com',
-  'https://monica-772217230793-us-east-1.s3.us-east-1.amazonaws.com',
-  'https://monica-772217230793-us-east-1.s3.amazonaws.com',
-] as const;
+  ...(BUCKET_NAME
+    ? [
+        `https://${BUCKET_NAME}.s3.${BUCKET_REGION}.amazonaws.com`,
+        `https://${BUCKET_NAME}.s3.amazonaws.com`,
+      ]
+    : []),
+];
 
 /**
  * @name GOOGLE_DOMAINS
  * @description OAuth profile photos
  */
 const GOOGLE_DOMAINS = [
-  'https://lh3.googleusercontent.com', // Google profile photos
-  'https://accounts.google.com', // OAuth flow
-] as const;
+  'https://lh3.googleusercontent.com',
+  'https://accounts.google.com',
+];
 
 // ═════════════════════════════════════════════════════════
 // Security Headers
@@ -85,17 +98,25 @@ export const API_SECURITY_HEADERS = [
 
 function buildContentSecurityPolicy() {
   // ── connect-src: where the browser can fetch/XHR/WebSocket ──
-  const connectHosts = new Set<string>(["'self'", ...AWS_DOMAINS]);
+  // blob: needed for blobToDataUrl() in Studio (converts uploaded image to base64)
+  const connectHosts = new Set<string>(["'self'", 'blob:', ...AWS_DOMAINS]);
   appendHostFromUrl(connectHosts, AMPLIFY_BACKEND_URL);
 
   // ── img-src: where the browser can load images from ──
+  // https: allows Runway CDN fallback URLs (CloudFront distributions) when
+  // S3 copy hasn't completed yet.
   const imageHosts = new Set<string>([
     "'self'",
     'data:',
     'blob:',
+    'https:',
     ...AWS_DOMAINS,
     ...GOOGLE_DOMAINS,
   ]);
+
+  // ── media-src: audio/video ──
+  // Generated video previews could come from inference CDNs.
+  const mediaHosts = new Set<string>(["'self'", 'data:', 'blob:', 'https:']);
 
   // ── script-src: JavaScript execution ──
   // React dev mode uses eval() for callstack reconstruction.
@@ -106,15 +127,10 @@ function buildContentSecurityPolicy() {
   );
 
   // ── style-src: CSS ──
-  // unsafe-inline needed for Tailwind's runtime styles and Base UI
   const styleHosts = ["'self'", "'unsafe-inline'"];
 
-  // ── font-src: fonts ──
-  // Geist is bundled locally, no external font loading
+  // ── font-src: fonts (Geist is bundled locally) ──
   const fontHosts = ["'self'", 'data:'];
-
-  // ── media-src: audio/video ──
-  const mediaHosts = ["'self'", 'data:', 'blob:'];
 
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
@@ -123,7 +139,7 @@ function buildContentSecurityPolicy() {
     'script-src-attr': ["'none'"],
     'style-src': styleHosts,
     'img-src': Array.from(imageHosts),
-    'media-src': mediaHosts,
+    'media-src': Array.from(mediaHosts),
     'font-src': fontHosts,
     'connect-src': Array.from(connectHosts),
     'frame-ancestors': ["'none'"],

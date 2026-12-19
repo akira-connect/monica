@@ -4,6 +4,28 @@ All notable changes will be documented here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed - CSP Blocking Image-to-Image Generation
+
+After adding the Content Security Policy in the previous release, image-to-image generation in Studio was silently broken. The CSP `connect-src` directive did not include `blob:`, which blocked `blobToDataUrl()` from calling `fetch(blob:...)` to convert uploaded images to base64 for the Runway API. Text-to-image generation still worked because it never fetches blob URLs.
+
+Additionally, `img-src` used an explicit domain allowlist that could not cover Runway's CDN fallback URLs (random CloudFront distributions like `dnf8butk8bbsy.cloudfront.net`). When S3 copy hadn't completed, Production and Studio pages rendered raw `image_url` directly in `<img>` tags, which the CSP blocked.
+
+#### Changes
+
+- **`connect-src` + `blob:`** - Unblocks `blobToDataUrl()` in Studio. Image-to-image generation works again.
+- **`img-src` + `https:` wildcard** - Allows Runway CDN fallback images to render when S3 copy is pending. Same pattern as Marsha's CSP (inference provider CDN domains are unpredictable).
+- **`media-src` + `https:` wildcard** - Future-proofs for video generation previews from inference CDNs.
+- **Dynamic S3 bucket domains** - Replaced hardcoded `monica-772217230793-us-east-1` with `${BUCKET_NAME}.s3.${BUCKET_REGION}.amazonaws.com` derived from env vars at build time. Presigned URL uploads (profile photo, references, share-modal download) now work for any bucket configuration.
+- **Doc comment updated** - `next.config.mjs` reference corrected to `next.config.ts`.
+
+#### Root Cause
+
+The original CSP was written with server-side-only Runway/Bedrock calls in mind. The browser-side `fetch(blob:...)` path in Studio's upload flow and the client-side `<img src={image_url}>` fallback in Production/Studio were missed.
+
+#### Pattern Source
+
+Fixes follow established CSP patterns from BabySea (`apps/web/lib/create-csp-response.ts`) and Marsha (`apps/babysea-oss/starters/marsha/lib/security/csp.ts`). Marsha uses `https:` for `img-src`/`media-src` because inference provider CDNs use unpredictable CloudFront distributions.
+
 ### Changed - Responsive Homepage and Dashboard
 
 - **Homepage mobile layout**: Reduced phone-sized heading and section spacing, made hero actions full-width, adapted the statistics and transformation sections, and contained wide decorative backgrounds. The comparison table scrolls horizontally within its own area.

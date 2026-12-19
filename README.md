@@ -23,7 +23,31 @@ Zero-effort AI product photography with agentic prompt engineering and captions,
 
 <br/>
 
-<img src="public/card.png" alt="Monica mode" />
+<img src="public/assets/dashboard-studio.png" alt="Monica Studio dashboard" />
+
+<br/>
+
+<img src="public/assets/dashboard-production.png" alt="Monica Production dashboard" />
+
+<br/>
+
+<img src="public/assets/dashboard-references.png" alt="Monica References dashboard" />
+
+<br/>
+
+<img src="public/assets/dashboard-statistics.png" alt="Monica Statistics dashboard" />
+
+<br/>
+
+<img src="public/assets/dashboard-profile.png" alt="Monica Profile dashboard" />
+
+<br/>
+
+<img src="public/assets/dashboard-about.png" alt="Monica About dashboard" />
+
+<br/>
+
+<img src="public/assets/sharing-page.png" alt="Monica Sharing Page dashboard" />
 
 </div>
 
@@ -643,7 +667,7 @@ Monica keeps its runtime safeguards in code:
 - Lock/Unlock for public access. Public image URLs (`/api/image/{id}`) only serve content when the user has explicitly unlocked the image by creating a `share_token`. Locking removes the token and returns 403 immediately.
 - Avatar URL validation. Profile photo uploads are validated to only accept `profile-photo/` S3 key prefixes, preventing SSRF or stored XSS via arbitrary URLs.
 - Cookie-based sessions. Auth sessions use `sessionStore: 'cookie'` via Amplify Gen 3 Cognito. No `NEXT_PUBLIC_` environment variables are used, backend URLs are inlined at build time via `next.config.ts`.
-- **Content Security Policy (CSP)**. Static CSP applied via `next.config.ts` headers. Restricts `script-src`, `connect-src`, `img-src`, `frame-ancestors`, and `object-src` to explicit allowlists. Includes `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (disables camera, microphone, geolocation, browsing-topics), and `Strict-Transport-Security` with `preload` in production. API routes receive `Cache-Control: no-store` headers. Defined in `src/lib/security/csp.ts`.
+- **Content Security Policy (CSP)**. Static CSP applied via `next.config.ts` headers (`src/lib/security/csp.ts`). Restricts `script-src`, `connect-src`, `img-src`, `frame-ancestors`, and `object-src` to explicit allowlists. `img-src` and `media-src` use `https:` to allow Runway CDN fallback images (unpredictable CloudFront distributions). `connect-src` includes `blob:` for Studio's client-side image-to-base64 conversion. S3 bucket domains are derived dynamically from `BUCKET_NAME`/`BUCKET_REGION` env vars at build time. Includes `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (disables camera, microphone, geolocation, browsing-topics), and `Strict-Transport-Security` with `preload` in production. API routes receive `Cache-Control: no-store` headers.
 - CI/CD security scanning. GitLab CI runs SAST, dependency scanning, secret detection, and Gitleaks on every push.
 - GDPR-compliant account deletion. User data is wiped via FK CASCADE. Only aggregate platform-side numbers (generation counts, click totals, platform/vibe/mood breakdowns) are preserved in a standalone tombstone table with no foreign keys and no PII. Following BabySea's tombstone pattern.
 - Click tracking excludes owner. The public image proxy only increments `click_count` when the viewer is not the image owner, preventing self-inflation of analytics.
