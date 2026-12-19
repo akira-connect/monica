@@ -68,16 +68,16 @@ export default function CloudPage() {
 
   if (checking) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
+      <div className="flex min-h-dvh items-center justify-center bg-background">
         <Loader2 size={24} className="animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-dvh flex-col bg-background">
       {/* Nav */}
-      <header className="flex items-center justify-between border-b border-border px-6 py-4">
+      <header className="flex items-center justify-between border-b border-border px-4 py-3 sm:px-6 sm:py-4">
         <Link href="/" className="flex items-center gap-2.5">
           <Image src="/icon.png" alt="Monica" width={32} height={32} />
           <span className="text-base font-semibold tracking-tight text-foreground">
@@ -87,8 +87,8 @@ export default function CloudPage() {
       </header>
 
       {/* Auth Card */}
-      <main className="flex flex-1 items-center justify-center px-6">
-        <div className="w-full max-w-sm border border-border bg-card p-8">
+      <main className="flex flex-1 items-center justify-center px-4 py-6 sm:px-6">
+        <div className="w-full max-w-sm border border-border bg-card p-6 sm:p-8">
           <div className="mb-6 flex flex-col items-center text-center">
             <div className="mb-4 flex h-12 w-12 items-center justify-center bg-primary/10">
               <Cloud size={22} className="text-primary" />

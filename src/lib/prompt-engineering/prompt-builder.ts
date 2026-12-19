@@ -140,30 +140,30 @@ function buildUserMessage(input: PromptInput): string {
     const mode = input.variationMode || 'product';
 
     if (mode === 'product') {
-      // PRODUCT FOCUS: same product, different scenes/atmospheres
+      // PRODUCT FOCUS: keep product position strict, clean/enhance it, change only the background
       const productScenes = [
-        'SCENE A: Indoor studio shoot - clean backdrop, controlled lighting, product is the hero. Use hard directional key light with dramatic shadows. Camera: medium shot, slightly above eye level, pulled back enough to show the FULL product with generous padding. Background: solid dark or gradient. Mood: bold and commercial. FRAMING: product centered in frame with at least 15% margin on all sides.',
-        'SCENE B: Lifestyle environment - place the SAME product in a real-world setting (kitchen, living room, bathroom, desk, café). Use soft natural window light. Camera: medium shot, eye level, wide enough to show full product plus environment context. Background: lived-in environment with depth. Mood: warm and relatable. FRAMING: product centered or slightly offset to rule-of-thirds but NEVER touching any edge.',
-        'SCENE C: Outdoor or nature setting - place the SAME product in an unexpected outdoor scene (garden, beach, forest floor, concrete steps, rooftop). Use golden hour or overcast natural light. Camera: medium-wide shot, low angle looking up or overhead flat lay. Background: organic textures and nature. Mood: fresh and editorial. FRAMING: product must be fully visible with clear separation from all frame edges.',
-        'SCENE D: Abstract or artistic - place the SAME product against a surreal, colorful, or textured backdrop (paint splashes, fabric drapes, geometric shapes, floating elements). Use creative colored lighting or neon gels. Camera: medium shot from a slightly unusual angle (mild dutch tilt or elevated) but NEVER so close that any part of the product is cut off. Background: bold and graphic. Mood: avant-garde and eye-catching. FRAMING: product centered with ample breathing room.',
+        'SCENE A: Studio shoot - keep the product in its EXACT current position and angle. Clean and enhance the product surface (remove dust, scratches, blemishes). Replace the background with a clean studio backdrop: solid dark gradient, controlled directional key light with dramatic shadows. STRICT: do NOT move, rotate, or reposition the product. Only transform what surrounds it.',
+        'SCENE B: Lifestyle environment - keep the product in its EXACT current position and angle. Clean and enhance the product surface. Replace the background with a real-world setting (kitchen counter, wooden desk, marble shelf, café table). Use soft natural window light. STRICT: do NOT move, rotate, or reposition the product. Only change the background, lighting, and atmosphere around it.',
+        'SCENE C: Nature or outdoor - keep the product in its EXACT current position and angle. Clean and enhance the product surface. Replace the background with an outdoor scene (garden stone, beach sand, forest floor, concrete ledge). Use golden hour or overcast natural light. STRICT: do NOT move, rotate, or reposition the product. Only change the environment behind and beneath it.',
+        'SCENE D: Abstract or editorial - keep the product in its EXACT current position and angle. Clean and enhance the product surface. Replace the background with a bold artistic backdrop (color gradients, paint textures, fabric drapes, geometric shapes). Use creative colored lighting. STRICT: do NOT move, rotate, or reposition the product. Only transform the backdrop and lighting around it.',
       ];
       const scene = productScenes[input.variationIndex % productScenes.length];
       lines.push(`\n${scene}`);
       lines.push(
-        'CRITICAL: Keep the EXACT SAME product/object across all variations. Only change the scene, lighting, background, angle, and atmosphere around it. The product must be FULLY VISIBLE and CENTERED in every variation - no cropping, no edge-touching, no cut-off parts.',
+        'CRITICAL: The product must stay in its EXACT original position, angle, and orientation from the reference photo. Clean and enhance the product (remove imperfections, sharpen details, improve surface quality) but NEVER change what the product IS. Only replace the background, lighting, and atmosphere. The product must be FULLY VISIBLE and CENTERED in every variation.',
       );
     } else {
-      // FREE EXPLORE: totally different everything
+      // FREE EXPLORE: same product, creatively repositioned in new scenes
       const exploreScenes = [
-        'DIRECTION A: Invent a PREMIUM TECH product (headphones, speaker, smartwatch, gadget) in a sleek, futuristic environment. Use dramatic studio lighting with colored gels. Camera: medium shot, product centered with generous padding.',
-        'DIRECTION B: Invent a BEAUTY or SKINCARE product (cream, serum, perfume, cosmetics) in an elegant, luxurious setting. Use soft, flattering light with reflective surfaces. Camera: medium shot, product centered with safe margins.',
-        'DIRECTION C: Invent a FOOD or DRINK product (coffee, chocolate, wine, cocktail, artisan food) in a warm, appetizing scene. Use natural light with rich textures and warm tones. Camera: medium or overhead shot, subject centered and fully visible.',
-        'DIRECTION D: Invent a FASHION or LIFESTYLE item (bag, shoes, sunglasses, jewelry, watch) in a bold editorial setting. Use dramatic directional light with strong styling. Camera: medium shot, item centered with breathing room on all sides.',
+        'DIRECTION A: Take this SAME product and place it in a sleek, futuristic tech environment. Reposition the product at an interesting angle (45-degree, floating, or dynamic perspective). Use dramatic studio lighting with colored gels and reflective surfaces. The product itself must be clearly recognizable as the SAME item from the reference photo.',
+        'DIRECTION B: Take this SAME product and place it in an elegant, luxurious beauty setting. Reposition the product artistically (on a pedestal, against velvet, with reflective surfaces). Use soft, flattering light with premium textures. The product itself must be clearly recognizable as the SAME item from the reference photo.',
+        'DIRECTION C: Take this SAME product and place it in a warm, lifestyle scene. Reposition the product naturally (in someone\'s hand, on a table, in action/use). Use natural light with rich textures and warm tones. The product itself must be clearly recognizable as the SAME item from the reference photo.',
+        'DIRECTION D: Take this SAME product and place it in a bold editorial setting. Reposition the product dramatically (dramatic angle, deconstructed flat lay, motion blur context). Use strong directional light with high-contrast styling. The product itself must be clearly recognizable as the SAME item from the reference photo.',
       ];
       const scene = exploreScenes[input.variationIndex % exploreScenes.length];
       lines.push(`\n${scene}`);
       lines.push(
-        'CREATIVE FREEDOM: Every variation should be a completely different product, scene, style, and mood. No constraints - surprise the viewer. But ALWAYS keep the product fully visible and centered with safe margins.',
+        'CREATIVE FREEDOM: Reposition, re-angle, and place the product in completely different scenes and contexts. But ALWAYS keep the SAME product from the reference photo - it must be clearly recognizable as the same item. Never invent a different product. Change everything EXCEPT the product identity. Keep the product fully visible and centered with safe margins.',
       );
     }
   }
