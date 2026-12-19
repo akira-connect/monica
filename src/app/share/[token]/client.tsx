@@ -33,7 +33,7 @@ export default function SharePageClient({
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="border-b border-border">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4">
           <Link href="/" className="flex items-center gap-2.5">
             <img src="/icon.png" alt="Monica" className="h-7 w-7" />
             <span className="text-[15px] font-semibold tracking-tight text-foreground">
@@ -42,7 +42,7 @@ export default function SharePageClient({
           </Link>
           <Link
             href="/cloud"
-            className="border border-brand bg-brand px-4 py-1.5 text-xs font-medium text-background shadow-lg shadow-brand/25 transition-colors hover:bg-brand/90"
+            className="shrink-0 border border-brand bg-brand px-3 py-2 text-xs font-medium text-background shadow-lg shadow-brand/25 transition-colors hover:bg-brand/90 sm:px-4 sm:py-1.5"
           >
             Try Monica Free →
           </Link>
@@ -50,21 +50,21 @@ export default function SharePageClient({
       </header>
 
       {/* Content */}
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        <div className="flex gap-8">
+      <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
+        <div className="flex min-w-0 flex-col gap-5 lg:flex-row lg:gap-8">
           {/* Image */}
-          <div className="flex-1">
+          <div className="w-full min-w-0 lg:flex-1">
             <div className="overflow-hidden border border-border bg-card">
               <img
                 src={imageUrl}
                 alt={`${platform} ${format}`}
-                className="h-auto w-full"
+                className="block h-auto w-full max-w-full"
               />
             </div>
           </div>
 
           {/* Details */}
-          <div className="w-80 shrink-0 space-y-5">
+          <div className="w-full min-w-0 space-y-4 sm:space-y-5 lg:w-80 lg:shrink-0">
             <div>
               <h1 className="text-xl font-semibold text-foreground">
                 {platform} — {format}
@@ -79,7 +79,7 @@ export default function SharePageClient({
                 <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   Prompt
                 </h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">
+                <p className="break-words text-sm leading-relaxed text-muted-foreground">
                   {prompt}
                 </p>
               </div>

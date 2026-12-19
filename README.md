@@ -216,67 +216,52 @@ bucket/
 
 ```
 monica/
-├── amplify.jsonc              # Amplify Gen 3 config (deploy + backend auth)
-├── migrations/                # Postgres migrations (auto-applied on deploy)
-│   ├── 20261218000000_consolidated_schema.sql
-│   ├── 20261218000001_add_has_reference.sql
-│   ├── 20261218000002_add_token_columns.sql
-│   └── 20261219000000_add_task_tracking.sql
-├── src/
-│   ├── app/
-│   │   ├── page.tsx           # Landing page
-│   │   ├── cloud/             # /cloud - Google sign-in
-│   │   │   ├── page.tsx
-│   │   │   └── callback/page.tsx
-│   │   ├── dashboard/         # Authenticated dashboard
-│   │   │   ├── layout.tsx     # Auth guard + sidebar
-│   │   │   ├── studio/        # Image generation studio
-│   │   │   ├── production/    # Generated images gallery
-│   │   │   ├── references/    # Uploaded product photos
-│   │   │   ├── statistics/    # Generation analytics
-│   │   │   └── profile/       # User profile + photo upload
-│   │   ├── share/[token]/     # Public share page with OG tags
-│   │   └── api/
-│   │       ├── generate/      # POST: Bedrock → Runway → persist (task_id + status)
-│   │       │   ├── poll/      # GET: poll-and-advance (Runway → S3 → DB)
-│   │       │   └── process/   # POST: queue kicker (server-side advancement)
-│   │       ├── cron/
-│   │       │   └── process-generations/  # GET: cron safety net (sweep pending)
-│   │       ├── queue/
-│   │       │   └── process-generation/   # POST: SQS consumer (Lambda target)
-│   │       ├── image/         # GET: presigned URL proxy + public image proxy
-│   │       ├── profile/       # GET/PATCH: profile + photo upload URL
-│   │       │   └── export/    # GET: GDPR data export (downloadable JSON)
-│   │       ├── share/         # POST/DELETE: create/revoke share tokens
-│   │       └── caption/       # POST: AI caption via Nova 2 Lite
-│   ├── components/
-│   │   ├── sidebar.tsx        # Navigation + user info + sign out
-│   │   ├── auth-provider.tsx  # Auth + profile context (realtime sync)
-│   │   ├── share-modal.tsx    # Share dialog with lock/unlock + platforms
-│   │   └── icons/             # Social media platform icons
-│   └── lib/
-│       ├── backend.ts         # Amplify client (server + browser singleton)
-│       ├── auth.ts            # Server-side session (createServerAuth)
-│       ├── storage.ts         # S3 helpers (upload, download, presigned URLs)
-│       ├── generation/
-│       │   └── worker.ts      # Generation state machine (advance + processAll)
-│       ├── queue/
-│       │   └── sqs.ts         # SQS FIFO client (optional async dispatch)
-│       ├── bedrock.ts         # Amazon Nova 2 Lite (Converse API)
-│       ├── prompt-builder.ts  # Vibe/mood → photography prompt via LLM
-│       ├── caption-builder.ts # AI caption generation for social media
-│       ├── runway.ts          # Runway (lazy init, text-to-image)
-│       ├── presets.ts         # Vibes, moods, purposes, templates
-│       ├── ratio-map.ts       # 18 ratios for social + marketplace formats
-│       ├── download.ts        # Image download + ZIP via fflate
-│       ├── quota.ts           # Free tier quota constants + token estimation
-│       └── sizes/             # Social media platform sizes (75 total)
-├── .aws-skills/               # AWS Agent Toolkit skills (hackathon evidence)
+├── amplify.jsonc              # Amplify Gen 3 configuration
 ├── infra/
-│   └── generation-queue.yml   # CloudFormation: SQS + Lambda + EventBridge
-├── .mcp.json                  # AWS MCP server config
-├── .gitlab-ci.yml             # CI: format, lint, build, SAST, secrets
-└── eslint.config.mjs          # Flat ESLint config
+│   └── generation-queue.yml   # SQS, Lambda, and EventBridge resources
+├── migrations/                # Postgres schema and data migrations
+├── public/                    # Static assets
+└── src/
+  ├── app/
+  │   ├── api/
+  │   │   ├── badges/
+  │   │   ├── caption/
+  │   │   ├── cron/
+  │   │   ├── generate/      # Generation, polling, processing, and status routes
+  │   │   ├── image/
+  │   │   ├── profile/       # Profile, photo, and data-export routes
+  │   │   ├── queue/
+  │   │   ├── references/
+  │   │   └── share/
+  │   ├── cloud/             # Managed-cloud sign-in and callback
+  │   ├── dashboard/         # Studio, Production, References, Statistics, Profile, About
+  │   ├── share/[token]/     # Public image-sharing page
+  │   ├── globals.css
+  │   ├── layout.tsx
+  │   └── page.tsx           # Homepage
+  ├── components/
+  │   ├── icons/
+  │   ├── landing/
+  │   ├── ui/
+  │   ├── auth-provider.tsx
+  │   ├── delete-dialog.tsx
+  │   ├── image-with-loader.tsx
+  │   ├── page-header.tsx
+  │   ├── share-modal.tsx
+  │   └── sidebar.tsx
+  └── lib/
+    ├── authentication/
+    ├── credits/
+    ├── database/
+    ├── generation/
+    ├── generative-media/
+    ├── llms/
+    ├── prompt-engineering/
+    ├── queue/
+    ├── sizes/
+    ├── storage/
+    ├── tools/
+    └── utils.ts
 ```
 
 ### Auth flow
