@@ -157,7 +157,7 @@ export function PricingSection() {
               variant="outline"
             >
               <Link
-                href="https://github.com/akira-connect/marsha"
+                href="https://github.com/akira-connect/monica"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -332,7 +332,7 @@ export function CTASection() {
             className="w-full max-w-xs gap-2 bg-v-white px-8 text-sm font-medium text-background hover:bg-v-white/90 sm:w-auto"
           >
             <Link
-              href="https://github.com/akira-connect/marsha"
+              href="https://github.com/akira-connect/monica"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -363,15 +363,15 @@ const FOOTER_LINK_GROUPS = [
     links: [
       {
         label: 'Documentation',
-        href: 'https://github.com/akira-connect/marsha',
+        href: 'https://github.com/akira-connect/monica',
       },
       {
         label: 'Changelog',
-        href: 'https://github.com/akira-connect/marsha/blob/main/CHANGELOG.md',
+        href: 'https://github.com/akira-connect/monica/blob/main/CHANGELOG.md',
       },
       {
         label: 'Contributing',
-        href: 'https://github.com/akira-connect/marsha/blob/main/CONTRIBUTING.md',
+        href: 'https://github.com/akira-connect/monica/blob/main/CONTRIBUTING.md',
       },
     ],
   },
@@ -380,15 +380,15 @@ const FOOTER_LINK_GROUPS = [
     links: [
       {
         label: 'Apache-2.0 license',
-        href: 'https://github.com/akira-connect/marsha/blob/main/LICENSE',
+        href: 'https://github.com/akira-connect/monica/blob/main/LICENSE',
       },
       {
         label: 'Code of conduct',
-        href: 'https://github.com/akira-connect/marsha/blob/main/CODE_OF_CONDUCT.md',
+        href: 'https://github.com/akira-connect/monica/blob/main/CODE_OF_CONDUCT.md',
       },
       {
         label: 'Security policy',
-        href: 'https://github.com/akira-connect/marsha/blob/main/SECURITY.md',
+        href: 'https://github.com/akira-connect/monica/blob/main/SECURITY.md',
       },
     ],
   },

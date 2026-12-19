@@ -68,7 +68,7 @@ export function HeroSection() {
               className="w-full max-w-xs gap-2 bg-v-white px-8 text-sm font-medium text-background hover:bg-v-white/90 sm:w-auto"
             >
               <Link
-                href="https://github.com/akira-connect/marsha"
+                href="https://github.com/akira-connect/monica"
                 target="_blank"
                 rel="noopener noreferrer"
               >

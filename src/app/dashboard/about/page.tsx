@@ -84,12 +84,12 @@ const LINKS = [
   },
   {
     label: 'Source Code',
-    href: 'https://github.com/akira-connect/marsha',
+    href: 'https://github.com/akira-connect/monica',
     icon: GitFork,
   },
   {
     label: 'Changelog',
-    href: 'https://github.com/akira-connect/marsha/blob/main/CHANGELOG.md',
+    href: 'https://github.com/akira-connect/monica/blob/main/CHANGELOG.md',
     icon: FileText,
   },
 ];
