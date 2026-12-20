@@ -79,7 +79,7 @@ const LINKS = [
   },
   {
     label: 'Demo',
-    href: 'https://youtu.be/xxxxx',
+    href: 'https://youtu.be',
     icon: Video,
   },
   {

@@ -11,7 +11,7 @@ const NAV_LINKS = [
     label: 'About',
     href: 'https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography',
   },
-  { label: 'Demo', href: 'https://youtu.be/xxxxx' },
+  { label: 'Demo', href: 'https://youtu.be' },
   { label: 'How it works', href: '#how-it-works' },
   { label: 'Features', href: '#features' },
   { label: 'Pricing', href: '#pricing' },

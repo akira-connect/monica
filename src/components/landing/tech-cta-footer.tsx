@@ -358,7 +358,7 @@ const FOOTER_LINK_GROUPS = [
         href: 'https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography',
       },
       { label: 'Managed Cloud', href: '/cloud' },
-      { label: 'Demo', href: 'https://youtu.be/xxxxx' },
+      { label: 'Demo', href: 'https://youtu.be' },
     ],
   },
   {
