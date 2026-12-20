@@ -24,6 +24,7 @@ import {
   Share2,
   Lock,
   LockOpen,
+  X,
 } from 'lucide-react';
 import { getBrowserBackend } from '@/lib/database/backend';
 import { VIBES, MOODS, PURPOSES } from '@/lib/tools/presets';
@@ -51,6 +52,8 @@ interface Generation {
   image_url: string;
   favorite: boolean;
   notes: string;
+  status: string;
+  error: string;
   share_token: string | null;
   created_at: string;
 }
@@ -313,6 +316,8 @@ export default function ProductionPage() {
                 src={getImageSrc(item)}
                 alt={`Generation ${item.id}`}
                 label={`#${String(items.length - i).padStart(3, '0')}`}
+                hasImage={!!(item.s3_key || item.image_url)}
+                status={item.status}
                 onDownload={() =>
                   downloadImage(getImageSrc(item), `monica-${item.id}.png`)
                 }
@@ -645,49 +650,88 @@ function ProductionImage({
   src,
   alt,
   label,
+  hasImage,
+  status,
   onDownload,
   onDelete,
 }: {
   src: string;
   alt: string;
   label: string;
+  hasImage: boolean;
+  status: string;
   onDownload: () => void;
   onDelete: () => void;
 }) {
   const [loaded, setLoaded] = useState(false);
+  const isFailed = status === 'failed' || status === 'cancelled';
+
   return (
     <div className="group relative h-56 w-full shrink-0 border-b border-border xl:h-auto xl:min-h-[280px] xl:w-[20%] xl:border-b-0 xl:border-r">
-      <ImageWithLoader
-        src={src}
-        alt={alt}
-        className="h-full w-full object-cover"
-        loadingLabel="Loading…"
-        onLoaded={() => setLoaded(true)}
-      />
-      {loaded && (
-        <div className="absolute inset-0 flex items-end justify-end gap-1.5 bg-black/0 p-2 opacity-0 transition-all group-hover:bg-black/20 group-hover:opacity-100">
-          <a
-            href={src}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex h-7 w-7 items-center justify-center bg-black/60 text-white transition-colors hover:bg-black/80"
-            aria-label="Open in new tab"
-          >
-            <ExternalLink size={12} />
-          </a>
-          <button
-            onClick={onDownload}
-            className="flex h-7 w-7 items-center justify-center bg-black/60 text-white transition-colors hover:bg-black/80"
-            aria-label="Download"
-          >
-            <Download size={12} />
-          </button>
+      {hasImage ? (
+        <>
+          <ImageWithLoader
+            src={src}
+            alt={alt}
+            className="h-full w-full object-cover"
+            loadingLabel="Loading…"
+            onLoaded={() => setLoaded(true)}
+          />
+          {loaded && (
+            <div className="absolute inset-0 flex items-end justify-end gap-1.5 bg-black/0 p-2 opacity-0 transition-all group-hover:bg-black/20 group-hover:opacity-100">
+              <a
+                href={src}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-7 w-7 items-center justify-center bg-black/60 text-white transition-colors hover:bg-black/80"
+                aria-label="Open in new tab"
+              >
+                <ExternalLink size={12} />
+              </a>
+              <button
+                onClick={onDownload}
+                className="flex h-7 w-7 items-center justify-center bg-black/60 text-white transition-colors hover:bg-black/80"
+                aria-label="Download"
+              >
+                <Download size={12} />
+              </button>
+              <button
+                onClick={onDelete}
+                className="flex h-7 w-7 items-center justify-center bg-black/60 text-white transition-colors hover:bg-v-red/80"
+                aria-label="Delete"
+              >
+                <Trash2 size={12} />
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        /* No image — failed or still pending */
+        <div className="flex h-full min-h-[280px] w-full flex-col items-center justify-center gap-3 bg-black/5">
+          {isFailed ? (
+            <>
+              <X size={24} className="text-v-red" />
+              <span className="text-[11px] font-medium text-v-red">
+                Generation failed
+              </span>
+            </>
+          ) : (
+            <>
+              <Loader2
+                size={20}
+                className="animate-spin text-muted-foreground"
+              />
+              <span className="text-[10px] text-muted-foreground">
+                Generating…
+              </span>
+            </>
+          )}
           <button
             onClick={onDelete}
-            className="flex h-7 w-7 items-center justify-center bg-black/60 text-white transition-colors hover:bg-v-red/80"
-            aria-label="Delete"
+            className="flex items-center gap-1 border border-v-red/30 bg-v-red/10 px-3 py-1 text-[11px] font-medium text-v-red transition-all hover:bg-v-red/20"
           >
-            <Trash2 size={12} />
+            <Trash2 size={11} />
+            Delete
           </button>
         </div>
       )}
