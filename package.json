@@ -4,6 +4,26 @@
   "description": "Zero-effort AI product photography with agentic prompt engineering and captions, social media and marketplace-ready sizes, image access control, and frontier model auto-routing.",
   "private": true,
   "license": "Apache-2.0",
+  "homepage": "https://monica.amplify.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/akira-connect/monica.git"
+  },
+  "keywords": [
+    "babysea",
+    "open-source",
+    "ai-product-photography",
+    "product-photography",
+    "image-generation",
+    "generative-ai",
+    "generative-media",
+    "runway",
+    "amazon-bedrock",
+    "aws-amplify",
+    "ecommerce",
+    "social-media",
+    "marketplace"
+  ],
   "scripts": {
     "dev": "next dev --port 3099",
     "build": "next build",

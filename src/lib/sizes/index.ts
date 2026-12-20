@@ -25,7 +25,7 @@ import { YOUTUBE_SIZES } from './youtube';
  * All sizes combined.
  * Order: Social media first (Facebook → Instagram → LinkedIn → Pinterest →
  * Snapchat → TikTok → X → YouTube), then Marketplace alphabetically.
- * Matches _SOCIAL_MEDIA.md source of truth.
+ * Matches _PLATFORM_SIZES.md source of truth.
  */
 export const ALL_SIZES = [
   ...FACEBOOK_SIZES,

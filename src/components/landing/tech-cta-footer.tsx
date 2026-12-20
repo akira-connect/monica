@@ -12,6 +12,7 @@ import {
   InlineAWSCloudFormation,
   InlineGitHub,
   InlineGitLab,
+  InlineProductHunt,
 } from '@/components/icons/inline-stacks';
 
 /* ─── Tech Stack ─── */
@@ -356,21 +357,29 @@ const FOOTER_LINK_GROUPS = [
         label: 'About',
         href: 'https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography',
       },
-      { label: 'Demo', href: 'https://youtu.be/xxxxx' },
       { label: 'Managed Cloud', href: '/cloud' },
-      { label: 'Pricing', href: '#pricing' },
+      { label: 'Demo', href: 'https://youtu.be/xxxxx' },
     ],
   },
   {
-    title: 'Resources',
+    title: 'Project',
     links: [
       {
-        label: 'Documentation',
-        href: 'https://github.com/akira-connect/monica',
+        label: 'README',
+        href: 'https://github.com/akira-connect/monica/blob/main/README.md',
       },
       {
         label: 'Changelog',
         href: 'https://github.com/akira-connect/monica/blob/main/CHANGELOG.md',
+      },
+    ],
+  },
+  {
+    title: 'Community',
+    links: [
+      {
+        label: 'Code of conduct',
+        href: 'https://github.com/akira-connect/monica/blob/main/CODE_OF_CONDUCT.md',
       },
       {
         label: 'Contributing',
@@ -382,16 +391,16 @@ const FOOTER_LINK_GROUPS = [
     title: 'Legal',
     links: [
       {
+        label: 'Security policy',
+        href: 'https://github.com/akira-connect/monica/blob/main/SECURITY.md',
+      },
+      {
         label: 'Apache-2.0 license',
         href: 'https://github.com/akira-connect/monica/blob/main/LICENSE',
       },
       {
-        label: 'Code of conduct',
-        href: 'https://github.com/akira-connect/monica/blob/main/CODE_OF_CONDUCT.md',
-      },
-      {
-        label: 'Security policy',
-        href: 'https://github.com/akira-connect/monica/blob/main/SECURITY.md',
+        label: 'License inventory',
+        href: 'https://github.com/akira-connect/monica/blob/main/LICENSES.md',
       },
     ],
   },
@@ -401,7 +410,7 @@ export function FooterSection() {
   return (
     <footer className="mt-16 px-4 sm:mt-24 sm:px-6 lg:mt-28 lg:px-8">
       {/* Top row: brand + repo cards */}
-      <div className="grid border border-landing-border lg:grid-cols-3">
+      <div className="grid border border-landing-border lg:grid-cols-4">
         {/* Brand */}
         <div className="p-6 md:p-8">
           <Link href="/" className="inline-flex items-center gap-2.5">
@@ -419,7 +428,7 @@ export function FooterSection() {
 
         {/* GitHub */}
         <Link
-          href="https://github.com"
+          href="https://github.com/akira-connect/monica"
           target="_blank"
           rel="noopener noreferrer"
           className="group flex min-h-40 flex-col gap-5 border-t border-landing-border p-6 text-foreground transition hover:bg-landing-card-hover md:p-8 lg:border-l lg:border-t-0"
@@ -435,14 +444,14 @@ export function FooterSection() {
               GitHub repository
             </span>
             <span className="mt-3 block text-sm leading-6 text-muted-foreground">
-              Clone, fork, or contribute to the full source code.
+              Clone, fork, or contribute to the source code.
             </span>
           </span>
         </Link>
 
         {/* GitLab */}
         <Link
-          href="https://gitlab.com/ariesrandy-labs4/monica"
+          href="https://gitlab.com/ariesrandy-labs4/monica/-/pipelines?ref=main"
           target="_blank"
           rel="noopener noreferrer"
           className="group flex min-h-40 flex-col gap-5 border-t border-landing-border p-6 text-foreground transition hover:bg-landing-card-hover md:p-8 lg:border-l lg:border-t-0"
@@ -458,14 +467,37 @@ export function FooterSection() {
               GitLab pipeline
             </span>
             <span className="mt-3 block text-sm leading-6 text-muted-foreground">
-              SAST, dependency scanning, and secret detection.
+              Security and quality pipeline.
+            </span>
+          </span>
+        </Link>
+
+        {/* Product Hunt */}
+        <Link
+          href="https://www.producthunt.com/products/monica-6"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group flex min-h-40 flex-col gap-5 border-t border-landing-border p-6 text-foreground transition hover:bg-landing-card-hover md:p-8 lg:border-l lg:border-t-0"
+        >
+          <span className="flex items-center justify-between gap-4">
+            <span className="font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground">
+              Discover Monica
+            </span>
+            <InlineProductHunt className="size-5" />
+          </span>
+          <span>
+            <span className="text-lg font-semibold tracking-tight">
+              Product Hunt
+            </span>
+            <span className="mt-3 block text-sm leading-6 text-muted-foreground">
+              Follow us and show your support.
             </span>
           </span>
         </Link>
       </div>
 
       {/* Bottom row: link groups */}
-      <div className="grid border border-t-0 border-landing-border md:grid-cols-3">
+      <div className="grid border border-t-0 border-landing-border md:grid-cols-4">
         {FOOTER_LINK_GROUPS.map((group, index) => (
           <div
             key={group.title}
