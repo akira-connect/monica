@@ -221,7 +221,7 @@ export default function ProfilePage() {
       <div className="flex w-full min-w-0 flex-col lg:w-1/2 lg:shrink-0">
         <PageHeader title="Profile" description="Your account settings." />
 
-        <div className="flex flex-1 flex-col border border-border bg-card p-4">
+        <div className="border border-border bg-card p-4">
           <div className="mb-3 flex flex-col items-start gap-4 sm:flex-row">
             {/* Photo - left */}
             <div className="group relative shrink-0">
