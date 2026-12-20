@@ -390,8 +390,8 @@ export default function ProfilePage() {
           description="Your free tier usage and limits."
         />
 
-        <div className="flex flex-1 flex-col border border-border bg-card p-4">
-          <div className="flex flex-1 flex-col gap-3">
+        <div className="border border-border bg-card p-4">
+          <div className="flex flex-col gap-3">
             {/* Success Images */}
             <div className="flex items-center gap-3 border border-border bg-background px-4 py-3">
               <ImagePlay size={28} className="shrink-0 text-v-green" />
