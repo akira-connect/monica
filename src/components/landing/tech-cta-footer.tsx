@@ -444,7 +444,8 @@ export function FooterSection() {
               GitHub repository
             </span>
             <span className="mt-3 block text-sm leading-6 text-muted-foreground">
-              Clone, fork, or contribute to the source code.
+              Clone, fork, or star the repo. Contributions and issues are
+              welcome, check the contributing guide to get started.
             </span>
           </span>
         </Link>
@@ -467,7 +468,8 @@ export function FooterSection() {
               GitLab pipeline
             </span>
             <span className="mt-3 block text-sm leading-6 text-muted-foreground">
-              Security and quality pipeline.
+              SAST, dependency scanning, secret detection, and Gitleaks run on
+              every push to keep the codebase secure and clean.
             </span>
           </span>
         </Link>
@@ -490,7 +492,8 @@ export function FooterSection() {
               Product Hunt
             </span>
             <span className="mt-3 block text-sm leading-6 text-muted-foreground">
-              Follow us and show your support.
+              Upvote, follow, and leave a review. Your support helps more
+              creators discover zero-effort product photography.
             </span>
           </span>
         </Link>
