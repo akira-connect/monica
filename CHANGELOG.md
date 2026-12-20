@@ -13,6 +13,17 @@ All notable changes will be documented here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## Profile Sidebar Flicker on Navigation
+
+### Changed
+
+- `src/app/dashboard/layout.tsx` - The dashboard layout now queries the `profiles` table server-side and passes DB-backed `initialProfile` (name, avatar) to `AuthProvider`. Previously, the layout only passed Google OAuth session data, so the sidebar always rendered the original Google name and photo on first frame.
+- `src/components/auth-provider.tsx` - `AuthProvider` accepts an optional `initialProfile` prop. The `profile` state now initializes from `initialProfile` instead of `{}`. On first render, `useProfile()` immediately merges DB values, eliminating the flash of Google OAuth defaults.
+
+### Fixed
+
+- Navigating between dashboard pages caused the sidebar username and avatar to briefly flash back to the original Google OAuth values before settling on the user-edited values from the database. Root cause: `DashboardLayout` is a Server Component that re-runs on every navigation, passing `getServerSession()` data (which always contains Google OAuth defaults) to `AuthProvider`. The `ProfileContext` state initialized to `{}` on mount, so `useProfile()` fell back to session defaults until the Profile page's client-side `useEffect` fetched DB data and patched the context. The fix moves the DB profile query into the layout server component so the first render already has correct data.
+
 ## Cron RLS Access for Server-Side Generation Advancement
 
 ### Changed

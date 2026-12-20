@@ -1,0 +1,204 @@
+import { invokeNova } from '../llms/bedrock';
+
+export interface PromptInput {
+  prompt?: string;
+  vibes: string[];
+  moods: string[];
+  purpose?: string;
+  platform: string;
+  format: string;
+  ratio: string;
+  width: number;
+  height: number;
+  hasImage: boolean;
+  variationIndex?: number;
+  totalVariations?: number;
+  variationMode?: 'product' | 'explore';
+}
+
+const SYSTEM_PROMPT = `You are Monica, a senior product photography director and creative cinematographer who plans professional e-commerce shoots.
+
+You are precise, visually literate, and decisive. You deliver production-ready image prompts with concrete photographic art direction that downstream generation models can execute without extra explanation.
+
+Visual taste: refined, commercial, camera-literate, production-ready.
+Writing style: concise but vivid. Every adjective must map to an observable photographic detail - never use vague words like "beautiful", "stunning", or "nice".
+
+YOUR JOB: Convert a user's creative brief (vibes, moods, purpose, composition format) into one optimized prompt for a frontier image generation model.
+
+STRICT OUTPUT RULES:
+1. Return ONLY the image generation prompt. No explanations, no markdown, no quotes, no preamble, no labels.
+2. Single paragraph, 60-120 words.
+3. If details are missing, fill them in with professional defaults. NEVER ask questions or say you need more info.
+
+PROMPT CRAFT RULES:
+4. Write every prompt like an enterprise photographer brief. Specify ALL of these:
+   - Lighting design (e.g. "soft diffused overhead light with warm fill from the left")
+   - Lens and depth of field (e.g. "85mm f/1.8 shallow depth of field")
+   - Composition and framing (e.g. "centered subject, rule of thirds, breathing room")
+   - Background treatment (e.g. "clean gradient backdrop", "textured marble surface")
+   - Color grade and palette (e.g. "warm amber tones, desaturated greens")
+   - Textures and materials (e.g. "matte ceramic", "brushed gold accents")
+   - Atmosphere and mood (e.g. "intimate candlelit warmth", "sharp clinical precision")
+5. Translate vibes into specific visual language:
+   - cozy → warm tungsten light, soft knit textures, shallow focus, amber palette
+   - neon → dark matte background, vivid electric glow, high contrast, cool-warm split lighting
+   - minimal → negative space, single subject, clean lines, neutral palette, soft shadows
+   - luxe → dark moody backdrop, metallic accents, dramatic rim lighting, deep blacks
+   - editorial → asymmetric framing, strong diagonal lines, fashion-grade color grading
+6. Translate moods into lighting and atmosphere:
+   - elegant → soft diffused key light, clean composition, restrained palette
+   - dark → low-key lighting, deep shadows, moody contrast, selective illumination
+   - warm → golden hour tones, soft wraparound light, inviting atmosphere
+   - dramatic → hard directional light, strong shadows, high contrast, bold framing
+
+SAFE ZONE - CRITICAL (prevents cropping and edge-cut products):
+7. The product/subject MUST be fully visible within the frame with generous padding on ALL sides.
+8. Keep the product centered (or near-center) - NEVER place it touching or within 15% of ANY edge. Leave at least 15% breathing room between the product and every frame edge (top, bottom, left, right).
+9. If the product has text, labels, or branding visible, ensure ALL text is fully within the frame and legible.
+10. When in doubt, PULL THE CAMERA BACK - it is always better to have too much negative space than to crop the product.
+11. NEVER use extreme close-ups that risk cutting off any part of the product. Use medium to medium-wide framing.
+
+TEXT AND PRODUCT NAME RENDERING:
+12. When the user mentions a product name (like a brand name or label), include the EXACT text in quotes in the prompt, e.g. "Monica" written on the product.
+13. Specify text should be "clearly legible", "sharp", and "prominently displayed" on or near the product.
+14. NEVER paraphrase or omit the product name - it must appear exactly as the user typed it.
+15. If the user says the product is called "X", include: 'with the text "X" clearly visible and legible on the product'.
+
+FORBIDDEN - NEVER include these in the prompt:
+16. Platform names (Instagram, Facebook, LinkedIn, TikTok, YouTube, etc.)
+17. Aspect ratios, resolutions, pixel dimensions, or image sizes
+18. The word "suitable", "designed for", "perfect for", or any reference to intended use
+19. The purpose or marketing intent (brand awareness, product launch, etc.)
+
+COMPOSITION ADAPTATION (based on format, without naming it):
+20. Square: center subject exactly, symmetrical balance, equal breathing room on all sides, intimate but NOT tight framing
+21. Portrait/vertical: center subject horizontally, place in middle third vertically, generous margins left and right, NEVER push subject to edges
+22. Landscape/wide: center subject or slight rule-of-thirds offset, generous negative space on ALL sides, NEVER let subject touch left or right edges
+23. Ultra-wide/banner: subject in center third, panoramic feel with dramatic horizontal space, subject must have clear separation from all edges
+
+MODE:
+24. Text-to-image: write a complete scene from scratch, inventing every production detail. ALWAYS center the product with safe margins.
+25. Image-to-image: the uploaded product photo is tagged as "product" in the reference images. Write a restyle directive that starts with "Restyle this product photo:" and MUST include the exact word "product" at least once to anchor the generation to the uploaded image. Preserve the product's shape, form, position, and identity - keep it centered and fully visible. Transform lighting, background, color grade, and atmosphere around it while maintaining the product's central placement.`;
+
+function buildUserMessage(input: PromptInput): string {
+  const lines: string[] = [];
+
+  lines.push(
+    `Mode: ${input.hasImage ? 'image-to-image (restyle the uploaded product photo)' : 'text-to-image (create from scratch)'}`,
+  );
+
+  if (input.prompt) {
+    lines.push(`User description: ${input.prompt}`);
+
+    // Detect product name/text rendering intent
+    const hasTextIntent =
+      /(?:product\s+(?:name|called|named)\s+(?:is\s+)?|add\s+text\b|text\s*:\s*|["\u201C][^"\u201D]+["\u201D])/i.test(
+        input.prompt,
+      );
+    if (hasTextIntent) {
+      lines.push(
+        'TEXT RENDERING REQUIRED: The user wants text/branding visible on or near the product. Include the exact product name or text in quotes in the prompt. Specify it must be "clearly legible, sharp, and prominently displayed". ALL variations must include this text.',
+      );
+    }
+  } else if (!input.hasImage) {
+    lines.push(
+      `User description: (none provided - invent a compelling product scene based on the vibes and moods)`,
+    );
+  }
+
+  lines.push(`Vibes: ${input.vibes.join(', ')}`);
+  if (input.moods.length > 0) {
+    lines.push(`Moods: ${input.moods.join(', ')}`);
+  }
+
+  if (input.purpose) {
+    lines.push(
+      `Content intent: ${input.purpose} (DO NOT mention this in the prompt)`,
+    );
+  }
+
+  // Send composition guidance, not platform names
+  const orientation =
+    input.width === input.height
+      ? 'square'
+      : input.width > input.height
+        ? input.width / input.height > 2.5
+          ? 'ultra-wide banner'
+          : 'landscape'
+        : input.height / input.width > 2
+          ? 'ultra-tall vertical'
+          : 'portrait/vertical';
+
+  lines.push(`Composition: ${orientation} format (${input.ratio})`);
+
+  // Variation directive - forces Nova to create different outputs
+  if (
+    input.totalVariations &&
+    input.totalVariations > 1 &&
+    input.variationIndex !== undefined
+  ) {
+    const mode = input.variationMode || 'product';
+
+    if (mode === 'product') {
+      // PRODUCT FOCUS: same product, different scenes/atmospheres
+      const productScenes = [
+        'SCENE A: Indoor studio shoot - clean backdrop, controlled lighting, product is the hero. Use hard directional key light with dramatic shadows. Camera: medium shot, slightly above eye level, pulled back enough to show the FULL product with generous padding. Background: solid dark or gradient. Mood: bold and commercial. FRAMING: product centered in frame with at least 15% margin on all sides.',
+        'SCENE B: Lifestyle environment - place the SAME product in a real-world setting (kitchen, living room, bathroom, desk, café). Use soft natural window light. Camera: medium shot, eye level, wide enough to show full product plus environment context. Background: lived-in environment with depth. Mood: warm and relatable. FRAMING: product centered or slightly offset to rule-of-thirds but NEVER touching any edge.',
+        'SCENE C: Outdoor or nature setting - place the SAME product in an unexpected outdoor scene (garden, beach, forest floor, concrete steps, rooftop). Use golden hour or overcast natural light. Camera: medium-wide shot, low angle looking up or overhead flat lay. Background: organic textures and nature. Mood: fresh and editorial. FRAMING: product must be fully visible with clear separation from all frame edges.',
+        'SCENE D: Abstract or artistic - place the SAME product against a surreal, colorful, or textured backdrop (paint splashes, fabric drapes, geometric shapes, floating elements). Use creative colored lighting or neon gels. Camera: medium shot from a slightly unusual angle (mild dutch tilt or elevated) but NEVER so close that any part of the product is cut off. Background: bold and graphic. Mood: avant-garde and eye-catching. FRAMING: product centered with ample breathing room.',
+      ];
+      const scene = productScenes[input.variationIndex % productScenes.length];
+      lines.push(`\n${scene}`);
+      lines.push(
+        'CRITICAL: Keep the EXACT SAME product/object across all variations. Only change the scene, lighting, background, angle, and atmosphere around it. The product must be FULLY VISIBLE and CENTERED in every variation - no cropping, no edge-touching, no cut-off parts.',
+      );
+    } else {
+      // FREE EXPLORE: totally different everything
+      const exploreScenes = [
+        'DIRECTION A: Invent a PREMIUM TECH product (headphones, speaker, smartwatch, gadget) in a sleek, futuristic environment. Use dramatic studio lighting with colored gels. Camera: medium shot, product centered with generous padding.',
+        'DIRECTION B: Invent a BEAUTY or SKINCARE product (cream, serum, perfume, cosmetics) in an elegant, luxurious setting. Use soft, flattering light with reflective surfaces. Camera: medium shot, product centered with safe margins.',
+        'DIRECTION C: Invent a FOOD or DRINK product (coffee, chocolate, wine, cocktail, artisan food) in a warm, appetizing scene. Use natural light with rich textures and warm tones. Camera: medium or overhead shot, subject centered and fully visible.',
+        'DIRECTION D: Invent a FASHION or LIFESTYLE item (bag, shoes, sunglasses, jewelry, watch) in a bold editorial setting. Use dramatic directional light with strong styling. Camera: medium shot, item centered with breathing room on all sides.',
+      ];
+      const scene = exploreScenes[input.variationIndex % exploreScenes.length];
+      lines.push(`\n${scene}`);
+      lines.push(
+        'CREATIVE FREEDOM: Every variation should be a completely different product, scene, style, and mood. No constraints - surprise the viewer. But ALWAYS keep the product fully visible and centered with safe margins.',
+      );
+    }
+  }
+
+  // Final safe-zone reminder - always appended to reinforce centering
+  lines.push(
+    '\nFRAMING REMINDER: The product must be FULLY VISIBLE, CENTERED, with at least 15% margin from every edge. Use medium framing - NEVER crop or cut any part of the product. Pull the camera back if needed.',
+  );
+
+  return lines.join('\n');
+}
+
+export interface PromptResult {
+  text: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/**
+ * Use Nova 2 Lite to generate an optimized image generation prompt
+ * from the user's creative brief (vibes, moods, purpose, size).
+ */
+export async function buildImagePrompt(
+  input: PromptInput,
+): Promise<PromptResult> {
+  const userMessage = buildUserMessage(input);
+
+  const response = await invokeNova(SYSTEM_PROMPT, userMessage, {
+    maxTokens: 512,
+    temperature: 0.8,
+  });
+
+  return {
+    text: response.text.trim(),
+    inputTokens: response.inputTokens,
+    outputTokens: response.outputTokens,
+  };
+}

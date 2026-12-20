@@ -105,7 +105,7 @@ export async function buildCaption(
   const userMessage = buildUserMessage(input);
 
   const response = await invokeNova(SYSTEM_PROMPT, userMessage, {
-    maxTokens: 256,
+    maxTokens: 128,
     temperature: 1.0,
   });
 
