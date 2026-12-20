@@ -13,6 +13,16 @@ All notable changes will be documented here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## GDPR Data Export, Prompt Engineering, and Profile Layout
+
+### Changed
+
+- `src/app/api/profile/export/route.ts` - Added missing fields to GDPR data export: `avatar_url` and `updated_at` on account; `prompt_input_tokens`, `prompt_output_tokens`, `caption_input_tokens`, `caption_output_tokens`, `task_id`, `status`, and `error` on generations. Export now includes all user-attributable data across all tables. Internal processing state (`claimed_at`, `attempts`) intentionally excluded.
+- `src/app/dashboard/profile/page.tsx` - Delete account and Download data buttons stacked vertically with explanation text. Delete: explains permanent deletion with tombstone retention. Download: explains the JSON export contents and GDPR data access rights.
+- `src/lib/prompt-engineering/prompt-builder.ts` - Free Explore variation mode rewritten: directions now include people wearing, holding, and using the product (e.g., shoes being worn mid-stride, bags being carried). Product Focus unchanged (strict position, background-only changes). Archived as v3; previous versions in `library/v2-prompt-builder.ts.ref`.
+- `src/lib/prompt-engineering/caption-builder.ts` - Reduced `maxTokens` from 256 to 128. Output is 25-30 words + 3 hashtags (~50 tokens); 128 gives 2.5× headroom while halving token budget. Caption quality unchanged.
+- `src/lib/credits/quota.ts` - Updated token estimates to match actual system prompt sizes: prompt input 1,350 → 2,000 tokens, prompt output 120 → 150 tokens, caption input 750 → 1,000 tokens. Caption output unchanged at 50. Added doc comments explaining each estimate.
+
 ## Profile Sidebar Flicker on Navigation
 
 ### Changed

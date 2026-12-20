@@ -314,17 +314,28 @@ export default function ProfilePage() {
           </div>
 
           <Separator />
-          <div className="flex flex-col items-stretch gap-2 pt-3 sm:flex-row sm:items-center">
+
+          {/* Delete Account */}
+          <div className="flex items-start gap-3 pt-3">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => setShowDeleteDialog(true)}
-              className="w-full justify-start gap-1.5 text-[12px] text-destructive hover:text-destructive sm:w-auto"
+              className="w-auto shrink-0 justify-start gap-1.5 text-[12px] text-destructive hover:text-destructive"
             >
               <Trash2 size={12} />
-              Delete account and all data
+              Delete account
             </Button>
-            <div className="hidden flex-1 sm:block" />
+            <p className="pt-1 text-[10px] leading-relaxed text-muted-foreground">
+              Permanently delete your account, all generated images, uploaded
+              references, notes, captions, and profile data. Aggregate usage
+              statistics are retained in a standalone tombstone record with no
+              personal information.
+            </p>
+          </div>
+
+          {/* Download My Data */}
+          <div className="flex items-start gap-3 pt-2">
             <Button
               variant="ghost"
               size="sm"
@@ -352,7 +363,7 @@ export default function ProfilePage() {
                   setExporting(false);
                 }
               }}
-              className="gap-1.5 text-[12px] text-v-blue hover:text-v-blue"
+              className="w-auto shrink-0 gap-1.5 text-[12px] text-v-blue hover:text-v-blue"
             >
               {exporting ? (
                 <Loader2 size={12} className="animate-spin" />
@@ -361,6 +372,13 @@ export default function ProfilePage() {
               )}
               Download my data
             </Button>
+            <p className="pt-1 text-[10px] leading-relaxed text-muted-foreground">
+              Export all personal data we hold about you as a machine-readable
+              JSON file. This includes your profile, generation history with
+              prompts and metadata, uploaded references, and usage statistics.
+              Share tokens are redacted. No secrets or internal identifiers are
+              included.
+            </p>
           </div>
         </div>
       </div>

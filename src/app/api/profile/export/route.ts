@@ -29,7 +29,7 @@ export async function GET() {
       backend
         .from('generations')
         .select(
-          'id, user_prompt, vibes, moods, purpose, platform, format, ratio, width, height, variation_mode, variation_index, llm_prompt, model, image_url, s3_key, favorite, notes, share_token, click_count, has_reference, created_at',
+          'id, user_prompt, vibes, moods, purpose, platform, format, ratio, width, height, variation_mode, variation_index, llm_prompt, model, image_url, s3_key, favorite, notes, share_token, click_count, has_reference, task_id, status, error, prompt_input_tokens, prompt_output_tokens, caption_input_tokens, caption_output_tokens, created_at',
         )
         .order('created_at', { ascending: false }),
       backend
@@ -50,8 +50,10 @@ export async function GET() {
         id: userId,
         name: profile?.name ?? '',
         email: profile?.email ?? '',
+        avatar_url: profile?.avatar_url ?? '',
         plan: profile?.plan ?? 'free',
         created_at: profile?.created_at ?? '',
+        updated_at: profile?.updated_at ?? '',
       },
       generations: generations.map((g: Record<string, unknown>) => ({
         id: g.id,
@@ -75,6 +77,13 @@ export async function GET() {
         share_token: g.share_token ? '[redacted]' : null,
         click_count: g.click_count,
         has_reference: g.has_reference,
+        status: g.status,
+        error: g.error,
+        task_id: g.task_id,
+        prompt_input_tokens: g.prompt_input_tokens,
+        prompt_output_tokens: g.prompt_output_tokens,
+        caption_input_tokens: g.caption_input_tokens,
+        caption_output_tokens: g.caption_output_tokens,
         created_at: g.created_at,
       })),
       references: references.map((r: Record<string, unknown>) => ({
