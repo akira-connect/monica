@@ -11,6 +11,8 @@ interface ImageWithLoaderProps {
   loading?: 'lazy' | 'eager';
   /** Called when the image has loaded - parent can use to gate buttons */
   onLoaded?: () => void;
+  /** Called when the image fails to load - parent can show fallback UI */
+  onError?: () => void;
   /** Label shown under the spinner while loading. Default: "Loading…" */
   loadingLabel?: string;
 }
@@ -26,6 +28,7 @@ export function ImageWithLoader({
   className,
   loading,
   onLoaded,
+  onError: onErrorProp,
   loadingLabel = 'Loading…',
 }: ImageWithLoaderProps) {
   const [loaded, setLoaded] = useState(false);
@@ -51,7 +54,10 @@ export function ImageWithLoader({
           setLoaded(true);
           onLoaded?.();
         }}
-        onError={() => setErrored(true)}
+        onError={() => {
+          setErrored(true);
+          onErrorProp?.();
+        }}
       />
     </>
   );

@@ -329,8 +329,7 @@ export default function ProfilePage() {
             <p className="pt-1 text-[11px] text-muted-foreground">
               Permanently delete your account, all generated images, uploaded
               references, notes, captions, and profile data. Aggregate usage
-              statistics are retained in a standalone tombstone record with no
-              personal information.
+              statistics are retained in a standalone record with no PII.
             </p>
           </div>
 
