@@ -3,6 +3,8 @@ import { Sidebar } from '@/components/sidebar';
 import { AuthProvider, type AuthUser } from '@/components/auth-provider';
 import { ToastProvider } from '@/components/toast';
 import { getServerSession } from '@/lib/authentication/auth';
+import { createClientFromEnv } from '@aws-amplifygen3/backend-client-js';
+import { getDownloadUrl } from '@/lib/storage/aws-s3';
 
 export default async function DashboardLayout({
   children,
@@ -29,8 +31,49 @@ export default async function DashboardLayout({
       }
     : null;
 
+  // Fetch DB profile server-side so the first render already has the
+  // user-edited name and avatar. Without this, the sidebar briefly
+  // flashes the Google OAuth defaults before the profile page's
+  // client-side fetch patches the context.
+  let initialProfile: { name?: string; image?: string } | undefined;
+
+  if (session?.user?.id && session.access_token) {
+    try {
+      const backend = createClientFromEnv({
+        webTokenProvider: () => session.access_token!,
+      });
+      const { data } = await backend
+        .from('profiles')
+        .select('name, avatar_url')
+        .eq('id', session.user.id)
+        .single();
+
+      if (data) {
+        const dbName = (data as { name: string }).name;
+        const dbAvatar = (data as { avatar_url: string }).avatar_url;
+
+        const patch: { name?: string; image?: string } = {};
+        if (dbName) patch.name = dbName;
+        if (dbAvatar) {
+          if (dbAvatar.startsWith('profile-photo/')) {
+            try {
+              patch.image = await getDownloadUrl(dbAvatar, 86400);
+            } catch {
+              // Fall back to session image
+            }
+          } else if (dbAvatar) {
+            patch.image = dbAvatar;
+          }
+        }
+        if (Object.keys(patch).length > 0) initialProfile = patch;
+      }
+    } catch {
+      // Silent - first visit or DB not available, use session defaults
+    }
+  }
+
   return (
-    <AuthProvider user={user}>
+    <AuthProvider user={user} initialProfile={initialProfile}>
       <ToastProvider>
         <div className="min-h-screen md:flex md:h-screen md:overflow-hidden">
           <Sidebar />

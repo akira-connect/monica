@@ -30,12 +30,16 @@ const ProfileContext = createContext<ProfileContextValue>({
 
 export function AuthProvider({
   user,
+  initialProfile,
   children,
 }: {
   user: AuthUser | null;
+  /** DB-backed profile data fetched server-side in the layout. Eliminates
+   *  the flicker where Google OAuth defaults show before client-side fetch. */
+  initialProfile?: ProfileUpdate;
   children: React.ReactNode;
 }) {
-  const [profile, setProfile] = useState<ProfileUpdate>({});
+  const [profile, setProfile] = useState<ProfileUpdate>(initialProfile ?? {});
 
   const updateProfile = useCallback((patch: ProfileUpdate) => {
     setProfile((prev) => ({ ...prev, ...patch }));

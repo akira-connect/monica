@@ -149,7 +149,9 @@ When a user navigated away during generation, all in-flight Runway task IDs were
 
 ---
 
-## Added
+## Initial Implementation
+
+### Added
 
 - Image loading states: `src/components/image-with-loader.tsx` - shared component with centered spinner and "Loading…"/"Generating…" labels. Used in Studio results (shows "Generating…" while polling Runway), Production (`ProductionImage` sub-component), and References (`ReferenceCard` sub-component). Hover overlay buttons (Open, Download, Delete) are hidden until the image has loaded, preventing users from interacting with blank placeholders.- Production actions disabled while generating: Share, Status-Locked, Favorite, Download, and Open buttons in the Production Actions column are disabled with 40% opacity when the image doesn't exist yet (`s3_key` and `image_url` both empty). Buttons become interactive once the image is saved to S3. Prevents users from clicking actions on pending generations.- SQS custom integration: `SQS_QUEUE_URL` is now provided by an Amplify Gen 3 custom integration (`generation_queue`) instead of a plain `var set`. The integration connects the SQS FIFO queue ARN and grants the Amplify execution role `sqs:SendMessage` permission. Requires `full` role-permissions mode on the environment.
 - Shared DeleteDialog component: `src/components/delete-dialog.tsx` - reusable confirmation dialog with AlertTriangle icon, description text, Cancel/Delete buttons, and loading state. Used by Profile (delete account), Production (delete image), and References (delete reference).
@@ -160,95 +162,6 @@ When a user navigated away during generation, all in-flight Runway task IDs were
 - Profile 2-column layout: Profile page split into Profile (left 50%) and Quota (right 50%) columns matching Studio layout pattern. Quota panel shows Success Images (count/max), Prompt Tokens Used (estimated), and Caption Tokens Used (estimated).
 - Download my data (GDPR/DSAR): `GET /api/profile/export` returns all user data (profile, generations, references) as a downloadable JSON file. Blue "Download my data" button on Profile page. Share tokens are redacted in export.
 - Content Security Policy: `src/lib/security/csp.ts` - static CSP applied via `next.config.ts` headers. Restricts `script-src`, `connect-src`, `img-src`, `frame-ancestors` (`'none'`), and `object-src` (`'none'`) to explicit allowlists. Security headers include `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, and `Strict-Transport-Security` with `preload` in production. API routes get `Cache-Control: no-store`. Allowlisted domains: Amplify backend, S3 presigned URLs, Google profile photos.
-
-## Changed
-
-- Lock/Unlock colors: Locked state now uses green (`v-green`), Unlocked uses blue (`v-blue`). Previously Locked had no color (muted gray) and Unlocked was green. Applied in both Production Actions column and ShareModal lock/unlock button.
-- Tooltip z-index fix: Added `z-[9999]` to `BaseTooltip.Positioner` in `src/components/ui/tooltip.tsx`. Tooltips inside dialogs (ShareModal) were rendering behind the dialog overlay because only the inner Popup had z-index, not the outer Positioner.
-- Product Focus mode (i2i): Rewritten prompt engineering for `product` variation mode. Now instructs Nova to keep the product in its EXACT current position and angle, clean and enhance the product surface (remove dust, scratches, blemishes), and only replace the background. Previously the prompt allowed repositioning the product in different scenes.
-- Free Explore mode (i2i): Rewritten prompt engineering for `explore` variation mode. Now instructs Nova to keep the SAME product from the reference photo but reposition it creatively in different scenes and angles. Previously it told Nova to "invent a completely different product" (headphones, perfume, etc.), which ignored the uploaded reference image entirely.
-- Profile sidebar flicker fix: Added `userEditedRef` guard in profile page. When the user saves name or uploads photo, the mount `useEffect` DB fetch no longer overwrites the optimistic context update. Previously, navigating away and back would flash the old value before settling on the new one.
-- next.config renamed: `next.config.mjs` → `next.config.ts` for TypeScript import support (required for CSP headers import).
-- Toast position: Moved from bottom-right to top-center of screen (`fixed top-4 left-1/2 -translate-x-1/2`). Animation changed from `slide-in-from-right` to `slide-in-from-top`. Z-index raised to `9999` to always appear above dialogs.
-- Toast for download+paste: "Image downloaded & caption copied" notification moved out of ShareModal dialog into the global toast system. No longer causes dialog content shift.
-- Share dialog stability: Public link URL container uses `w-0 flex-1` truncation pattern + `overflow-hidden` on row and dialog content. Prevents dialog from widening when URL appears on unlock.
-- Share buttons consolidated: Removed share buttons from Studio image overlay, Studio prompt metadata, and Production image overlay. Sharing is now exclusively via "Share to Social Media" button in Production Actions column.
-- Favorite buttons consolidated: Removed favorite button from Production image overlay. Favorite is now via Actions column (Production) and prompt metadata row (Studio).
-- Delete confirmation dialogs: Replaced inline 2-click confirm pattern (Production) and direct delete (References) with proper confirmation dialogs matching the account deletion dialog style. All three pages now use the shared `DeleteDialog` component.
-- Lock/Unlock button text: Changed from "Lock"/"Unlock" to "Status-Locked"/"Status-Unlocked" for clarity in Production Actions column.
-- Notes/Captions color: Filled note slots changed from `v-blue` to `v-teal` (`#0ac5b3`) to visually distinguish from the Unlock button.
-- Notes dialog textarea: Increased from 6 rows to 12 rows. Replaced `Textarea` component with plain `<textarea>` using `border-border bg-background` to fix double-border issue.
-- Platform · Format display: Changed separator from middle dot (`·`) to em dash (`-`) in Production Image Data section.
-- Profile page layout: Compact redesign - photo reduced from 160px to 128px. Google account row moved inline below name input (removed separate bordered section). Both name and email fields use identical `border-border bg-background` containers.
-- Profile Save button: Icon-only (`Save` icon, `size={16}`), always active (not disabled when name matches saved), solid primary color (`bg-primary text-primary-foreground`).
-- Profile ShieldCheck indicator: Icon-only box (`size={16}`), solid green (`bg-v-green text-primary-foreground`), non-interactive.
-- Quota panel icons: `ImagePlay` (green) for Success Images, `BotMessageSquare` (purple) for Prompt Tokens, `Bot` (teal) for Caption Tokens. Icons sized at 28px to match title + description height.
-- Studio favorite button: Changed from text label ("Favorite"/"Favorited") to icon-only heart button in results prompt metadata row.
-- Loading states standardized: Production, Statistics (loading + empty), and References loading spinners changed from `py-20`/`py-16` padding to `min-h-[50vh]` for proper vertical centering. All use `Loader2 size={24} animate-spin text-primary`.
-- Statistics "References Used": Now counts successful generations with `has_reference=true` and `s3_key` present (image saved to S3), instead of counting `references` table rows with `source='studio'`. Accurately reflects images that used a reference in Runway.
-- Theme: Replaced default Next.js styling with Vercel Dark Ghostty color scheme. Sharp 0px border radius on all components.
-- Social media sharing: Share modal platforms use Vercel semantic colors on hover (`v-blue` for Facebook/LinkedIn, `v-red` for Pinterest/YouTube, `v-amber` for Snapchat, `v-purple` for Instagram/TikTok, `v-bright-black` for X).
-- Generation parallelism: Nova variation calls now use `Promise.all()` instead of sequential Bedrock calls - reduces 4-variation generation from 8-20s to 2-5s.
-- Studio skeleton: Loading skeleton shown in Studio while `loadLatestGenerations()` runs on mount, instead of blank results panel.
-- Share page OG image: URL is now absolute (`https://host/api/image/{id}`) using request headers, ensuring social media crawlers can resolve rich previews.
-- Landing page: Corrected "13 social sizes" → "75 social media sizes" everywhere.
-- ShareModal layout: Compact 2-column platform grid (One-Click Share + Download + Paste side by side, icons only with tooltips). Private Link section with "Auto expired 24 hours" note. Public Link section with copy + lock/unlock icon buttons (fixed 32×32, no text - prevents dialog sway). Share button always visible (disabled when locked).
-- ShareModal link flow: One-Click Share platforms now use the permanent public link (`/api/image/{id}`) instead of presigned share page URL. Social media OG embeds never expire.
-- Share page OG tags: Point to `/api/image/{generationId}` (permanent proxy) instead of presigned S3 URL. Removed `revalidate: 3600` - URLs are permanent.
-- Production page colors: Lock (green `#33cc66`), Unlock (blue `#33aaff`), Favorite (yellow `#eab308`), Share (brand purple `#ce55f6`). Notes/Captions filled uses blue `#33aaff`.
-- Studio results image sizing: Fixed `w-[20%] h-full object-cover` matching Production page - all images same size regardless of ratio.
-- Studio lock/unlock: ShareModal in Studio now has working lock/unlock with `shareTokens` state array, loaded from DB on mount.
-- Sidebar profile: Uses `useProfile()` hook instead of static `useAuth()`. Shows email instead of "Free Plan". Photo and name update in real-time when changed on Profile page.
-- Profile box: Compact layout - photo (80×80) left + name input right, Google section below with InlineGoogle icon + email + "Connected" badge. Removed "About Monica" section.
-- Profile avatar storage: Stores S3 key (not presigned URL) in `profiles.avatar_url`. `GET /api/profile` resolves to fresh presigned URL on each request - avatars never expire in DB.
-
-## Removed
-
-- ShareModal from Studio: Studio no longer has its own ShareModal, `shareIndex`, `shareTokens`, or `toggleLock`. Sharing is production-only.
-- Unused imports cleaned: Removed `Share2` from Studio, `AlertTriangle` from Production/References/Profile (moved to shared component), `Button` from References, `Input` from Profile, `Textarea` from Production.
-- Vercel Dark Ghostty theme: Full design system overhaul - exact palette (#000000 bg, #EDEDED fg, #1A1A1A cards, #2E2E2E borders), brand color `#FF9CE9` replaces default blue everywhere.
-- Vercel semantic color palette: 16 custom Tailwind colors as CSS variables (`v-red`, `v-green`, `v-amber`, `v-blue`, `v-purple`, `v-teal` + bright variants). Social media hover colors use Vercel palette.
-- Geist font family: Geist Sans + Geist Mono loaded via `geist` npm package with `next/font` integration. Applied globally via CSS variables.
-- PWA manifest: `public/manifest.json` with 192px + 512px icons, theme color, background color, standalone display mode.
-- Favicon set: Complete favicon suite - `favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`, `android-chrome-192x192.png`, `android-chrome-512x512.png`.
-- robots.txt: Allows all crawlers, points to sitemap (SEO for public share pages).
-- Loading states: 5 route-level `loading.tsx` files for Studio, Production, References, Statistics, and Profile - centered spinner with `Loader2` animation.
-- Dashboard error boundary: `src/app/dashboard/error.tsx` with shadcn Button for retry.
-- Global error boundary: `src/app/global-error.tsx` catches root-level crashes.
-- Accessibility: 20+ `aria-label` attributes added to icon-only buttons across sidebar, studio, production, share modal, and share page.
-- Studio results image sizing: Fixed `w-[30%]` width with `min-h-[280px]` for consistent result cards regardless of image aspect ratio. Meta section shows resolution, prompt uses 10px font, Share button aligned right on same line.
-- Share modal improvements: Wider `max-w-lg`, stacked platform sections, `pr-8` header clearance for close button, scroll overflow for long content.
-- Delete confirmation: 2-click delete confirmation on Production page - first click reveals "Confirm?" state, second click executes deletion.
-- Radix UI: Fully removed - Dialog and Tooltip use Base UI (`@base-ui/react`), remaining components are plain HTML + shadcn/ui.
-- Dead code: 4 unused variable lint warnings removed (dead imports and unused parameters).
-
-## Fixed
-
-- Notes deletion not persisting: Deleting a note in Production appeared to work in the UI but the note reappeared after page reload. Root cause: `saveNotes()` read from stale React state closure (pre-update `items` array) via a 50ms setTimeout hack. Fixed by returning the computed notes string directly from `updateNotes()` and passing it to `saveNotesToDb()` - no stale closure, no setTimeout.
-- Gateway Timeout error: Root cause was Amplify's 60s Lambda timeout. Replaced single JSON response with fire-and-poll pattern - each request completes in <15s.
-- DB permission denied (42501): `createClientFromEnv()` runs as `anon` - has no grants. Fixed by using `webTokenProvider: () => accessToken` to create a per-request client that runs as `authenticated`.
-- Missing DB grants: Added migration `20261216140000_fix_grants.sql` to grant CRUD on all tables to `authenticated` role (original migrations were applied before grants were added).
-- Google OAuth `invalid_client`: `${env:}` reference for `clientId` not supported - reverted to hardcoded value.
-
-## Security
-
-- Lock/Unlock access control: Public image proxy (`/api/image/[id]`) checks `share_token` existence before serving. Locked images return 403.
-- Avatar URL validation: `PATCH /api/profile` only accepts `avatar_url` values starting with `profile-photo/` - prevents SSRF and stored XSS via arbitrary URLs.
-- Profile upsert: Uses Postgres `UPSERT` (on conflict) instead of SELECT → INSERT race condition pattern.
-- Blob URL cleanup: `URL.revokeObjectURL()` called after profile photo upload completes - prevents memory leaks.
-- AbortController on fetch: Profile page data fetch uses `AbortController` with cleanup on unmount - prevents state updates on unmounted components.
-- Share API ownership verification: All share token create/delete operations verify `owner_id` matches the authenticated user - prevents users from sharing or revoking other users' images.
-- Share token entropy: 128-bit cryptographically random tokens via `crypto.randomBytes(16).toString('base64url')` - 22 chars, URL-safe.
-- Share page column restriction: Public share page queries only the columns needed for display (platform, format, ratio, dimensions, prompt, vibes, moods, purpose) - does not expose `owner_id`, `notes`, `s3_key`, or other internal fields.
-- No anonymous RLS policy: Share page uses server-side backend client (service role) - no anon SELECT policy on `generations` table, preventing enumeration of shared images.
-- Auth on `/api/generate`: Returns 401 if not signed in - prevents unauthenticated credit burn on Bedrock + Runway.
-- Path validation on `/api/image`: Only allows `output/` and `input/` prefixes, blocks path traversal (`..`, `//`).
-- Path validation on `/api/image/[id]`: Blocks `..` in generation ID parameter.
-- GDPR tombstone: Account deletion snapshots aggregate stats (numbers only, no PII) into `admin_account_tombstones` before FK CASCADE wipes user data. Tombstone table has NO foreign keys - survives all cascades. Following BabySea's tombstone pattern.
-- Click tracking excludes owner: `increment_click_count` only fires when viewer session user ID differs from generation `owner_id`. Prevents self-inflation of click counts.
-
----
-
 - Social media sharing: Share generated images directly to 8 platforms from Studio results and Production page.
   - X, Facebook, LinkedIn, Pinterest: One-click sharing via platform share URLs - opens the platform's compose/share dialog with pre-filled caption and image link.
   - Instagram, TikTok, Snapchat, YouTube: Download image + copy caption to clipboard - for platforms that require native apps.
@@ -290,6 +203,92 @@ When a user navigated away during generation, all in-flight Runway task IDs were
 - Studio results persistence: Latest generations load from DB on page reload - no blank results panel after refresh.
 - Note dialog on Production page: 10 note slots per generation, stored as JSON in the `notes` text column. Click to open dialog with textarea, Save/Cancel/Delete buttons. Backward-compatible with legacy single-text notes.
 - CSS type declaration: `src/types/css.d.ts` for `*.css` module imports.
+
+### Changed
+
+- Lock/Unlock colors: Locked state now uses green (`v-green`), Unlocked uses blue (`v-blue`). Previously Locked had no color (muted gray) and Unlocked was green. Applied in both Production Actions column and ShareModal lock/unlock button.
+- Tooltip z-index fix: Added `z-[9999]` to `BaseTooltip.Positioner` in `src/components/ui/tooltip.tsx`. Tooltips inside dialogs (ShareModal) were rendering behind the dialog overlay because only the inner Popup had z-index, not the outer Positioner.
+- Product Focus mode (i2i): Rewritten prompt engineering for `product` variation mode. Now instructs Nova to keep the product in its EXACT current position and angle, clean and enhance the product surface (remove dust, scratches, blemishes), and only replace the background. Previously the prompt allowed repositioning the product in different scenes.
+- Free Explore mode (i2i): Rewritten prompt engineering for `explore` variation mode. Now instructs Nova to keep the SAME product from the reference photo but reposition it creatively in different scenes and angles. Previously it told Nova to "invent a completely different product" (headphones, perfume, etc.), which ignored the uploaded reference image entirely.
+- Profile sidebar flicker fix: Added `userEditedRef` guard in profile page. When the user saves name or uploads photo, the mount `useEffect` DB fetch no longer overwrites the optimistic context update. Previously, navigating away and back would flash the old value before settling on the new one.
+- next.config renamed: `next.config.mjs` → `next.config.ts` for TypeScript import support (required for CSP headers import).
+- Toast position: Moved from bottom-right to top-center of screen (`fixed top-4 left-1/2 -translate-x-1/2`). Animation changed from `slide-in-from-right` to `slide-in-from-top`. Z-index raised to `9999` to always appear above dialogs.
+- Toast for download+paste: "Image downloaded & caption copied" notification moved out of ShareModal dialog into the global toast system. No longer causes dialog content shift.
+- Share dialog stability: Public link URL container uses `w-0 flex-1` truncation pattern + `overflow-hidden` on row and dialog content. Prevents dialog from widening when URL appears on unlock.
+- Share buttons consolidated: Removed share buttons from Studio image overlay, Studio prompt metadata, and Production image overlay. Sharing is now exclusively via "Share to Social Media" button in Production Actions column.
+- Favorite buttons consolidated: Removed favorite button from Production image overlay. Favorite is now via Actions column (Production) and prompt metadata row (Studio).
+- Delete confirmation dialogs: Replaced inline 2-click confirm pattern (Production) and direct delete (References) with proper confirmation dialogs matching the account deletion dialog style. All three pages now use the shared `DeleteDialog` component.
+- Lock/Unlock button text: Changed from "Lock"/"Unlock" to "Status-Locked"/"Status-Unlocked" for clarity in Production Actions column.
+- Notes/Captions color: Filled note slots changed from `v-blue` to `v-teal` (`#0ac5b3`) to visually distinguish from the Unlock button.
+- Notes dialog textarea: Increased from 6 rows to 12 rows. Replaced `Textarea` component with plain `<textarea>` using `border-border bg-background` to fix double-border issue.
+- Platform · Format display: Changed separator from middle dot (`·`) to em dash (`-`) in Production Image Data section.
+- Profile page layout: Compact redesign - photo reduced from 160px to 128px. Google account row moved inline below name input (removed separate bordered section). Both name and email fields use identical `border-border bg-background` containers.
+- Profile Save button: Icon-only (`Save` icon, `size={16}`), always active (not disabled when name matches saved), solid primary color (`bg-primary text-primary-foreground`).
+- Profile ShieldCheck indicator: Icon-only box (`size={16}`), solid green (`bg-v-green text-primary-foreground`), non-interactive.
+- Quota panel icons: `ImagePlay` (green) for Success Images, `BotMessageSquare` (purple) for Prompt Tokens, `Bot` (teal) for Caption Tokens. Icons sized at 28px to match title + description height.
+- Studio favorite button: Changed from text label ("Favorite"/"Favorited") to icon-only heart button in results prompt metadata row.
+- Loading states standardized: Production, Statistics (loading + empty), and References loading spinners changed from `py-20`/`py-16` padding to `min-h-[50vh]` for proper vertical centering. All use `Loader2 size={24} animate-spin text-primary`.
+- Statistics "References Used": Now counts successful generations with `has_reference=true` and `s3_key` present (image saved to S3), instead of counting `references` table rows with `source='studio'`. Accurately reflects images that used a reference in Runway.
+- Theme: Replaced default Next.js styling with Vercel Dark Ghostty color scheme. Sharp 0px border radius on all components.
+- Social media sharing: Share modal platforms use Vercel semantic colors on hover (`v-blue` for Facebook/LinkedIn, `v-red` for Pinterest/YouTube, `v-amber` for Snapchat, `v-purple` for Instagram/TikTok, `v-bright-black` for X).
+- Generation parallelism: Nova variation calls now use `Promise.all()` instead of sequential Bedrock calls - reduces 4-variation generation from 8-20s to 2-5s.
+- Studio skeleton: Loading skeleton shown in Studio while `loadLatestGenerations()` runs on mount, instead of blank results panel.
+- Share page OG image: URL is now absolute (`https://host/api/image/{id}`) using request headers, ensuring social media crawlers can resolve rich previews.
+- Landing page: Corrected "13 social sizes" → "75 social media sizes" everywhere.
+- ShareModal layout: Compact 2-column platform grid (One-Click Share + Download + Paste side by side, icons only with tooltips). Private Link section with "Auto expired 24 hours" note. Public Link section with copy + lock/unlock icon buttons (fixed 32×32, no text - prevents dialog sway). Share button always visible (disabled when locked).
+- ShareModal link flow: One-Click Share platforms now use the permanent public link (`/api/image/{id}`) instead of presigned share page URL. Social media OG embeds never expire.
+- Share page OG tags: Point to `/api/image/{generationId}` (permanent proxy) instead of presigned S3 URL. Removed `revalidate: 3600` - URLs are permanent.
+- Production page colors: Lock (green `#33cc66`), Unlock (blue `#33aaff`), Favorite (yellow `#eab308`), Share (brand purple `#ce55f6`). Notes/Captions filled uses blue `#33aaff`.
+- Studio results image sizing: Fixed `w-[20%] h-full object-cover` matching Production page - all images same size regardless of ratio.
+- Studio lock/unlock: ShareModal in Studio now has working lock/unlock with `shareTokens` state array, loaded from DB on mount.
+- Sidebar profile: Uses `useProfile()` hook instead of static `useAuth()`. Shows email instead of "Free Plan". Photo and name update in real-time when changed on Profile page.
+- Profile box: Compact layout - photo (80×80) left + name input right, Google section below with InlineGoogle icon + email + "Connected" badge. Removed "About Monica" section.
+- Profile avatar storage: Stores S3 key (not presigned URL) in `profiles.avatar_url`. `GET /api/profile` resolves to fresh presigned URL on each request - avatars never expire in DB.
+
+### Removed
+
+- ShareModal from Studio: Studio no longer has its own ShareModal, `shareIndex`, `shareTokens`, or `toggleLock`. Sharing is production-only.
+- Unused imports cleaned: Removed `Share2` from Studio, `AlertTriangle` from Production/References/Profile (moved to shared component), `Button` from References, `Input` from Profile, `Textarea` from Production.
+- Vercel Dark Ghostty theme: Full design system overhaul - exact palette (#000000 bg, #EDEDED fg, #1A1A1A cards, #2E2E2E borders), brand color `#FF9CE9` replaces default blue everywhere.
+- Vercel semantic color palette: 16 custom Tailwind colors as CSS variables (`v-red`, `v-green`, `v-amber`, `v-blue`, `v-purple`, `v-teal` + bright variants). Social media hover colors use Vercel palette.
+- Geist font family: Geist Sans + Geist Mono loaded via `geist` npm package with `next/font` integration. Applied globally via CSS variables.
+- PWA manifest: `public/manifest.json` with 192px + 512px icons, theme color, background color, standalone display mode.
+- Favicon set: Complete favicon suite - `favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png`, `android-chrome-192x192.png`, `android-chrome-512x512.png`.
+- robots.txt: Allows all crawlers, points to sitemap (SEO for public share pages).
+- Loading states: 5 route-level `loading.tsx` files for Studio, Production, References, Statistics, and Profile - centered spinner with `Loader2` animation.
+- Dashboard error boundary: `src/app/dashboard/error.tsx` with shadcn Button for retry.
+- Global error boundary: `src/app/global-error.tsx` catches root-level crashes.
+- Accessibility: 20+ `aria-label` attributes added to icon-only buttons across sidebar, studio, production, share modal, and share page.
+- Studio results image sizing: Fixed `w-[30%]` width with `min-h-[280px]` for consistent result cards regardless of image aspect ratio. Meta section shows resolution, prompt uses 10px font, Share button aligned right on same line.
+- Share modal improvements: Wider `max-w-lg`, stacked platform sections, `pr-8` header clearance for close button, scroll overflow for long content.
+- Delete confirmation: 2-click delete confirmation on Production page - first click reveals "Confirm?" state, second click executes deletion.
+- Radix UI: Fully removed - Dialog and Tooltip use Base UI (`@base-ui/react`), remaining components are plain HTML + shadcn/ui.
+- Dead code: 4 unused variable lint warnings removed (dead imports and unused parameters).
+
+### Fixed
+
+- Notes deletion not persisting: Deleting a note in Production appeared to work in the UI but the note reappeared after page reload. Root cause: `saveNotes()` read from stale React state closure (pre-update `items` array) via a 50ms setTimeout hack. Fixed by returning the computed notes string directly from `updateNotes()` and passing it to `saveNotesToDb()` - no stale closure, no setTimeout.
+- Gateway Timeout error: Root cause was Amplify's 60s Lambda timeout. Replaced single JSON response with fire-and-poll pattern - each request completes in <15s.
+- DB permission denied (42501): `createClientFromEnv()` runs as `anon` - has no grants. Fixed by using `webTokenProvider: () => accessToken` to create a per-request client that runs as `authenticated`.
+- Missing DB grants: Added migration `20261216140000_fix_grants.sql` to grant CRUD on all tables to `authenticated` role (original migrations were applied before grants were added).
+- Google OAuth `invalid_client`: `${env:}` reference for `clientId` not supported - reverted to hardcoded value.
+
+### Security
+
+- Lock/Unlock access control: Public image proxy (`/api/image/[id]`) checks `share_token` existence before serving. Locked images return 403.
+- Avatar URL validation: `PATCH /api/profile` only accepts `avatar_url` values starting with `profile-photo/` - prevents SSRF and stored XSS via arbitrary URLs.
+- Profile upsert: Uses Postgres `UPSERT` (on conflict) instead of SELECT → INSERT race condition pattern.
+- Blob URL cleanup: `URL.revokeObjectURL()` called after profile photo upload completes - prevents memory leaks.
+- AbortController on fetch: Profile page data fetch uses `AbortController` with cleanup on unmount - prevents state updates on unmounted components.
+- Share API ownership verification: All share token create/delete operations verify `owner_id` matches the authenticated user - prevents users from sharing or revoking other users' images.
+- Share token entropy: 128-bit cryptographically random tokens via `crypto.randomBytes(16).toString('base64url')` - 22 chars, URL-safe.
+- Share page column restriction: Public share page queries only the columns needed for display (platform, format, ratio, dimensions, prompt, vibes, moods, purpose) - does not expose `owner_id`, `notes`, `s3_key`, or other internal fields.
+- No anonymous RLS policy: Share page uses server-side backend client (service role) - no anon SELECT policy on `generations` table, preventing enumeration of shared images.
+- Auth on `/api/generate`: Returns 401 if not signed in - prevents unauthenticated credit burn on Bedrock + Runway.
+- Path validation on `/api/image`: Only allows `output/` and `input/` prefixes, blocks path traversal (`..`, `//`).
+- Path validation on `/api/image/[id]`: Blocks `..` in generation ID parameter.
+- GDPR tombstone: Account deletion snapshots aggregate stats (numbers only, no PII) into `admin_account_tombstones` before FK CASCADE wipes user data. Tombstone table has NO foreign keys - survives all cascades. Following BabySea's tombstone pattern.
+- Click tracking excludes owner: `increment_click_count` only fires when viewer session user ID differs from generation `owner_id`. Prevents self-inflation of click counts.
 
 ---
 

@@ -169,7 +169,7 @@ Migrations in `migrations/` (applied automatically on deploy):
 
 ## Content Security Policy
 
-The CSP is in `src/lib/security/csp.ts`, applied as static headers via `next.config.ts`. It follows patterns from BabySea and Marsha.
+The CSP is in `src/lib/security/csp.ts`, applied as static headers via `next.config.ts`.
 
 ### Architecture
 
