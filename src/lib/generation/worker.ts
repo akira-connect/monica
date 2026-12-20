@@ -126,7 +126,7 @@ export async function advanceGeneration(
       return { status: 'pending', progress: task.progress };
     }
 
-    // Failed / cancelled on Runway side
+    // Failed/cancelled on Runway side
     if (task.status === 'FAILED' || task.status === 'CANCELLED') {
       const errorMsg = task.failure || 'Runway generation failed';
       const dbStatus = task.status === 'FAILED' ? 'failed' : 'cancelled';

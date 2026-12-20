@@ -386,7 +386,7 @@ pending ← processing  (transient error: release claim, don't burn attempt)
 Each generation row tracks:
 
 - **`task_id`** - Runway task ID, written at creation time
-- **`status`** - `pending` → `processing` → `succeeded` / `failed` / `cancelled`
+- **`status`** - `pending` → `processing` → `succeeded`/`failed`/`cancelled`
 - **`claimed_at`** - Worker lease timestamp (expires after 2 min)
 - **`attempts`** - Processing tries (max 3 before permanent failure)
 - **`error`** - Machine-readable error info for debugging
@@ -672,11 +672,12 @@ Monica keeps its runtime safeguards in code:
 
 - Server-side credentials only. Runway API keys, Bedrock tokens, Google OAuth secrets, and S3/database credentials stay inside the deployment environment. They are never exposed to the browser or included in client bundles.
 - Row-Level Security (RLS). Every database table enforces owner-only access via Postgres RLS policies. Users can only read, create, and update their own data. No manual auth checks are needed, RLS enforces it at the database level.
-- Presigned URLs for private access. S3 images are served via time-limited presigned URLs (24-hour TTL) for authenticated dashboard access. No S3 bucket is publicly readable.
+- Presigned URLs for private access. Reference images and profile photos are served via time-limited presigned S3 URLs (1-hour TTL). No S3 bucket is publicly readable.
+- Edge-cached image delivery. Generated images (`output/*`) are streamed through the server with `Cache-Control: public, max-age=3600, s-maxage=86400, immutable`. Amplify's CloudFront caches at edge locations worldwide for 24 hours. Repeat loads hit the nearest edge PoP (~20ms) instead of round-tripping to S3 in us-east-1 (~200ms+). Reference images and profile photos use presigned URL redirects (mutable content, less frequent).
 - Lock/Unlock for public access. Public image URLs (`/api/image/{id}`) only serve content when the user has explicitly unlocked the image by creating a `share_token`. Locking removes the token and returns 403 immediately.
 - Avatar URL validation. Profile photo uploads are validated to only accept `profile-photo/` S3 key prefixes, preventing SSRF or stored XSS via arbitrary URLs.
 - Cookie-based sessions. Auth sessions use `sessionStore: 'cookie'` via Amplify Gen 3 Cognito. No `NEXT_PUBLIC_` environment variables are used, backend URLs are inlined at build time via `next.config.ts`.
-- **Content Security Policy (CSP)**. Static CSP applied via `next.config.ts` headers (`src/lib/security/csp.ts`). Restricts `script-src`, `connect-src`, `img-src`, `frame-ancestors`, and `object-src` to explicit allowlists. `img-src` and `media-src` use `https:` to allow Runway CDN fallback images (unpredictable CloudFront distributions). `connect-src` includes `blob:` for Studio's client-side image-to-base64 conversion. S3 bucket domains are derived dynamically from `BUCKET_NAME`/`BUCKET_REGION` env vars at build time. Includes `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (disables camera, microphone, geolocation, browsing-topics), and `Strict-Transport-Security` with `preload` in production. API routes receive `Cache-Control: no-store` headers.
+- **Content Security Policy (CSP)**. Static CSP applied via `next.config.ts` headers (`src/lib/security/csp.ts`). Restricts `script-src`, `connect-src`, `img-src`, `frame-ancestors`, and `object-src` to explicit allowlists. `img-src` and `media-src` use `https:` to allow Runway CDN fallback images (unpredictable CloudFront distributions). `connect-src` includes `blob:` for Studio's client-side image-to-base64 conversion. S3 bucket domains are derived dynamically from `BUCKET_NAME`/`BUCKET_REGION` env vars at build time. Includes `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (disables camera, microphone, geolocation, browsing-topics), and `Strict-Transport-Security` with `preload` in production. API routes receive `Cache-Control: no-store` headers (except `/api/image`, which sets its own cache-friendly headers for CloudFront edge caching).
 - CI/CD security scanning. GitLab CI runs SAST, dependency scanning, secret detection, and Gitleaks on every push.
 - GDPR-compliant account deletion. User data is wiped via FK CASCADE. Only aggregate platform-side numbers (generation counts, click totals, platform/vibe/mood breakdowns) are preserved in a standalone tombstone table with no foreign keys and no PII. Following BabySea's tombstone pattern.
 - Click tracking excludes owner. The public image proxy only increments `click_count` when the viewer is not the image owner, preventing self-inflation of analytics.
@@ -685,7 +686,7 @@ Monica keeps its runtime safeguards in code:
 - **Cron endpoint authentication**. The `/api/cron/process-generations` and `/api/queue/process-generation` endpoints require a `CRON_SECRET` Bearer token. This prevents unauthorized invocations and billing abuse.
 - **Worker lease protection**. Each generation row has a `claimed_at` timestamp. Only one worker can process a row at a time. Stale leases (>2 min) are reclaimed by the cron. Processing attempts are capped at 3 to prevent infinite loops.
 - **SQS dead letter queue**. Messages that fail 3 times are moved to a dead letter queue for investigation. No infinite retry loops, no silent data loss.
-- **Anon share access control**. Anonymous users can only see generations where `share_token IS NOT NULL` via a narrow RLS policy. Private (locked) images are invisible to anon - the public proxy returns 403. No enumeration possible.
+- **Anon share access control**. Anonymous users can only see generations where `share_token IS NOT NULL` via a narrow RLS policy. Private (locked) images are invisible to anon - the public proxy returns 403. No enumeration possible. A separate narrow anon policy grants `SELECT` and `UPDATE` on rows where `status IN ('pending', 'processing')` so the cron safety net can find and advance pending generations server-side.
 - **GDPR data export**. `GET /api/profile/export` returns all personal data (profile, generations, references) as a downloadable JSON file. Share tokens are redacted. Uses the user's authenticated session so RLS scopes all queries.
 
 ## L. Scripts

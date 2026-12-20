@@ -16,8 +16,10 @@ const nextConfig: NextConfig = {
         headers: SECURITY_HEADERS,
       },
       {
-        // Cache-control headers for API routes
-        source: '/api/:path*',
+        // No-cache for all API routes EXCEPT /api/image.
+        // /api/image sets its own cache-friendly headers so Amplify's
+        // CloudFront can edge-cache generated images worldwide.
+        source: '/api/((?!image).*)',
         headers: API_SECURITY_HEADERS,
       },
     ];

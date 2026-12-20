@@ -329,7 +329,7 @@ export function ShareModal({
     if (!navigator.share || !isUnlocked) return;
     try {
       await navigator.share({
-        title: `${platform} ${format} — Monica`,
+        title: `${platform} ${format} - Monica`,
         text: activeCaption,
         url: publicLink,
       });
@@ -449,8 +449,8 @@ export function ShareModal({
               </TooltipTrigger>
               <TooltipContent>
                 {isUnlocked
-                  ? 'Click to lock — revokes public access'
-                  : 'Click to unlock — makes image publicly accessible'}
+                  ? 'Click to lock, revokes public access'
+                  : 'Click to unlock, makes image publicly accessible'}
               </TooltipContent>
             </Tooltip>
           </div>

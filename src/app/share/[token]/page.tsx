@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: 'Not Found - Monica' };
   }
 
-  const title = `${gen.platform} ${gen.format} — Monica`;
+  const title = `${gen.platform} ${gen.format} - Monica`;
   const description = gen.llm_prompt
     ? gen.llm_prompt.slice(0, 160)
     : 'AI product photography by Monica';

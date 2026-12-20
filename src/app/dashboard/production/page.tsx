@@ -389,17 +389,17 @@ export default function ProductionPage() {
                           !hasImage
                             ? 'Image still generating…'
                             : item.share_token
-                              ? 'Image is unlocked — click to lock'
-                              : 'Image is locked — click to unlock for sharing'
+                              ? 'Image is unlocked, click to lock'
+                              : 'Image is locked, click to unlock for sharing'
                         }
                       >
                         {item.share_token ? (
                           <>
-                            <LockOpen size={12} /> Status—Unlocked
+                            <LockOpen size={12} /> Status-Unlocked
                           </>
                         ) : (
                           <>
-                            <Lock size={12} /> Status—Locked
+                            <Lock size={12} /> Status-Locked
                           </>
                         )}
                       </button>

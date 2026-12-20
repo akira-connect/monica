@@ -74,7 +74,7 @@ Configured in `.mcp.json`:
 | `src/app/api/generate/`                  | Generation submission, polling, processing, status, and save (5 sub-routes)                       |
 | `src/app/api/cron/`                      | Scheduled generation recovery endpoint (requires `CRON_SECRET`)                                   |
 | `src/app/api/queue/`                     | SQS generation recovery endpoint (requires `CRON_SECRET`)                                         |
-| `src/app/api/image/`                     | Authenticated private delivery and public unlocked-image proxy                                    |
+| `src/app/api/image/`                     | Edge-cached image streaming (output/) and presigned redirect (input/, profile-photo/)             |
 | `src/app/api/share/`                     | Lock/unlock and share-token operations                                                            |
 | `src/app/api/references/`                | Product-reference metadata and uploads                                                            |
 | `src/app/api/profile/`                   | Profile updates, avatar, and GDPR export                                                          |
@@ -146,13 +146,14 @@ Four tables in `public` schema, all with owner-only RLS:
 
 Migrations in `migrations/` (applied automatically on deploy):
 
-| File                                       | Description                       |
-| ------------------------------------------ | --------------------------------- |
-| `20261218000000_consolidated_schema.sql`   | Base schema (all four tables)     |
-| `20261218000001_add_has_reference.sql`     | Add has_reference column          |
-| `20261218000002_add_token_columns.sql`     | Add share token columns           |
-| `20261219000000_add_task_tracking.sql`     | Add task_id, claimed_at, attempts |
-| `20261219000001_fix_anon_share_access.sql` | Fix anonymous share RLS           |
+| File                                       | Description                                                  |
+| ------------------------------------------ | ------------------------------------------------------------ |
+| `20261218000000_consolidated_schema.sql`   | Base schema (all four tables)                                |
+| `20261218000001_add_has_reference.sql`     | Add has_reference column                                     |
+| `20261218000002_add_token_columns.sql`     | Add share token columns                                      |
+| `20261219000000_add_task_tracking.sql`     | Add task_id, claimed_at, attempts                            |
+| `20261219000001_fix_anon_share_access.sql` | Fix anonymous share RLS                                      |
+| `20261220000000_fix_cron_rls_access.sql`   | Grant anon SELECT+UPDATE on pending/processing rows for cron |
 
 ## Storage and Provider Safety
 
@@ -172,7 +173,7 @@ The CSP is in `src/lib/security/csp.ts`, applied as static headers via `next.con
 
 ### Architecture
 
-- **Static CSP via `next.config.ts` headers**. No middleware, no nonces. The CSP applies to HTML page responses only. API routes under `/api/*` receive `Cache-Control: no-store` instead.
+- **Static CSP via `next.config.ts` headers**. No middleware, no nonces. The CSP applies to HTML page responses only. API routes under `/api/*` receive `Cache-Control: no-store` except `/api/image`, which sets its own cache-friendly headers for CloudFront edge caching (`public, max-age=3600, s-maxage=86400, immutable`).
 - **All AI inference is server-side only**. Bedrock and Runway calls happen in route handlers. Their domains are **not** in CSP and must never be added to `connect-src`.
 - **Browser-side connections** are limited to: `'self'`, Amplify backend (`AMPLIFY_BACKEND_URL`), S3 presigned URLs (`BUCKET_NAME`-derived domains), Google OAuth (`accounts.google.com`), and `blob:` URLs.
 
