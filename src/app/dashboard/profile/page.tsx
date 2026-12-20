@@ -221,7 +221,7 @@ export default function ProfilePage() {
       <div className="flex w-full min-w-0 flex-col lg:w-1/2 lg:shrink-0">
         <PageHeader title="Profile" description="Your account settings." />
 
-        <div className="border border-border bg-card p-4">
+        <div className="flex flex-1 flex-col border border-border bg-card p-4">
           <div className="mb-3 flex flex-col items-start gap-4 sm:flex-row">
             {/* Photo - left */}
             <div className="group relative shrink-0">
@@ -321,12 +321,12 @@ export default function ProfilePage() {
               variant="ghost"
               size="sm"
               onClick={() => setShowDeleteDialog(true)}
-              className="w-auto shrink-0 justify-start gap-1.5 text-[12px] text-destructive hover:text-destructive"
+              className="w-[140px] shrink-0 justify-start gap-1.5 text-[12px] text-destructive hover:text-destructive"
             >
               <Trash2 size={12} />
               Delete account
             </Button>
-            <p className="pt-1 text-[10px] leading-relaxed text-muted-foreground">
+            <p className="pt-1 text-[11px] text-muted-foreground">
               Permanently delete your account, all generated images, uploaded
               references, notes, captions, and profile data. Aggregate usage
               statistics are retained in a standalone tombstone record with no
@@ -363,7 +363,7 @@ export default function ProfilePage() {
                   setExporting(false);
                 }
               }}
-              className="w-auto shrink-0 gap-1.5 text-[12px] text-v-blue hover:text-v-blue"
+              className="w-[140px] shrink-0 gap-1.5 text-[12px] text-v-blue hover:text-v-blue"
             >
               {exporting ? (
                 <Loader2 size={12} className="animate-spin" />
@@ -372,7 +372,7 @@ export default function ProfilePage() {
               )}
               Download my data
             </Button>
-            <p className="pt-1 text-[10px] leading-relaxed text-muted-foreground">
+            <p className="pt-1 text-[11px] text-muted-foreground">
               Export all personal data we hold about you as a machine-readable
               JSON file. This includes your profile, generation history with
               prompts and metadata, uploaded references, and usage statistics.
@@ -390,8 +390,8 @@ export default function ProfilePage() {
           description="Your free tier usage and limits."
         />
 
-        <div className="border border-border bg-card p-4">
-          <div className="flex flex-col gap-3">
+        <div className="flex flex-1 flex-col border border-border bg-card p-4">
+          <div className="flex flex-1 flex-col gap-3">
             {/* Success Images */}
             <div className="flex items-center gap-3 border border-border bg-background px-4 py-3">
               <ImagePlay size={28} className="shrink-0 text-v-green" />
