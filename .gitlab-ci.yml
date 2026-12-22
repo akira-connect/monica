@@ -3,12 +3,14 @@ include:
   - template: Jobs/SAST-IaC.gitlab-ci.yml
   - template: Jobs/Dependency-Scanning.gitlab-ci.yml
   - template: Jobs/Secret-Detection.gitlab-ci.yml
+  - template: DAST.gitlab-ci.yml
 
 stages:
   - verify
   - test
   - security
   - build
+  - dast
 
 workflow:
   name: '$CI_PIPELINE_SOURCE: $CI_COMMIT_REF_NAME ($CI_COMMIT_SHORT_SHA)'
@@ -34,6 +36,11 @@ variables:
   DS_EXCLUDED_PATHS: '.next,.pnpm-store,.amplify,dist,build,node_modules,public,.aws-skills'
   SECRET_DETECTION_EXCLUDED_PATHS: '.next,.pnpm-store,.amplify,dist,build,node_modules,public,.aws-skills'
   SECRET_DETECTION_HISTORIC_SCAN: 'true'
+  DAST_BROWSER_SCAN: 'true'
+  DAST_BROWSER_ALLOWED_HOSTS: monica.babysea.live
+  DAST_BROWSER_NUMBER_OF_BROWSERS: '1'
+  DAST_BROWSER_MAX_ACTIONS: '500'
+  DAST_WEBSITE: https://monica.babysea.live
   PNPM_VERSION: '11.7.0'
   PNPM_INSTALL_FLAGS: --frozen-lockfile --ignore-scripts
   PNPM_CONFIG_MINIMUM_RELEASE_AGE: '0'
@@ -104,7 +111,12 @@ verify:format:
   needs: []
   timeout: 10m
   script:
-    - pnpm format
+    - |
+      if node -e "const pkg=require('./package.json'); process.exit(pkg.scripts?.format ? 0 : 1)"; then
+        pnpm format
+      else
+        echo 'No format script; skipping.'
+      fi
 
 verify:lint:
   description: Run ESLint static analysis
@@ -120,6 +132,62 @@ verify:lint:
         echo 'No lint script; skipping.'
       fi
 
+verify:doctor:
+  description: Run deployment doctor checks
+  stage: verify
+  extends: .pnpm-job
+  needs: []
+  timeout: 10m
+  script:
+    - |
+      if node -e "const pkg=require('./package.json'); process.exit(pkg.scripts?.doctor ? 0 : 1)"; then
+        pnpm doctor
+      else
+        echo 'No doctor script; skipping.'
+      fi
+
+code_quality:
+  description: Generate GitLab code quality report
+  stage: verify
+  extends: .pnpm-job
+  needs: []
+  timeout: 10m
+  script:
+    - |
+      if [ -f scripts/generate-code-quality-report.mjs ]; then
+        node scripts/generate-code-quality-report.mjs
+      else
+        echo '{}' > gl-code-quality-report.json
+        echo 'No code quality script; generated empty report.'
+      fi
+  artifacts:
+    reports:
+      codequality: gl-code-quality-report.json
+    expire_in: 1 week
+
+verify:typecheck:
+  description: TypeScript type checking
+  stage: verify
+  extends: .pnpm-job
+  needs: []
+  timeout: 10m
+  script:
+    - npx tsc --noEmit
+
+verify:test:
+  description: Run tests
+  stage: test
+  extends: .pnpm-job
+  needs: []
+  timeout: 15m
+  script:
+    - |
+      if node -e "const pkg=require('./package.json'); process.exit(pkg.scripts?.test ? 0 : 1)"; then
+        pnpm test
+      else
+        echo 'No test script; skipping.'
+      fi
+
 build:app:
   description: Build the Next.js application
   stage: build
@@ -130,13 +198,14 @@ build:app:
     - pnpm build
 
 package:check:
-  description: Gate - all verify and build jobs passed
+  description: Gate — all verify, test, and build jobs passed
   stage: build
   image: node:24-bookworm
   cache: []
   needs:
     - verify:format
     - verify:lint
+    - verify:typecheck
     - build:app
   script:
     - echo 'Package checks passed.'
@@ -165,3 +234,27 @@ secret:scan:
   needs: []
   script:
     - gitleaks detect --source . --no-banner --redact
+
+# ── DAST ────────────────────────────────────────────────
+# Browser-based dynamic security scan against the live site
+# Runs on schedule or manually via pipeline web UI
+
+dast:
+  allow_failure: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: always
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+      allow_failure: true
+    - when: never
+
+# ── Deployment ──────────────────────────────────────────
+# Monica deploys via AWS Amplify Gen 3 Git integration (not GitLab CI).
+# Amplify auto-builds and deploys on push to main.
+# No CI/CD variables needed in GitLab for deployment.
+#
+# Amplify console requires:
+#   - GitLab repository connection (OAuth)
+#   - All runtime env vars configured in Amplify Environment Variables
+#   - See README.md Section J for the full variable list

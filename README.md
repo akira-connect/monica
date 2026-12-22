@@ -20,6 +20,7 @@ Zero-effort AI product photography with agentic prompt engineering and captions,
 
 <strong>Checks</strong>
 
+[![AWS Amplify](https://custom-icon-badges.demolab.com/website?url=https%3A%2F%2Fmonica.amplify.app&style=for-the-badge&label=aws%20amplify&logo=aws-amplify&color=E02F36)](https://monica.amplify.app)
 [![GitLab](https://img.shields.io/endpoint?url=https://monica.amplify.app/api/badges/gitlab&style=for-the-badge&label=gitlab&logo=gitlab&logoColor=white&color=FC6D26)](https://gitlab.com/ariesrandy-labs4/monica/-/pipelines?ref=main)
 
 <br/>
@@ -76,8 +77,8 @@ Zero-effort AI product photography with agentic prompt engineering and captions,
 - [H. Image Sharing and Security](#h-image-sharing-and-security)
 - [I. Social Media Sizes](#i-social-media-sizes)
 - [J. Deployment](#j-deployment)
-- [K. Security](#k-security)
-- [L. Scripts](#l-scripts)
+- [K. Scripts](#k-scripts)
+- [L. Security](#l-security)
 - [M. Community](#m-community)
 - [N. Changelog](#n-changelog)
 - [O. License](#o-license)
@@ -666,7 +667,19 @@ aws amplifygen3 deploy -e production
 
 See [G. Generation Reliability](#g-generation-reliability) for full details.
 
-## K. Security
+## K. Scripts
+
+| Command           | Description                  |
+| ----------------- | ---------------------------- |
+| `pnpm dev`        | Start dev server (port 3099) |
+| `pnpm build`      | Production build             |
+| `pnpm start`      | Start production server      |
+| `pnpm lint`       | ESLint check                 |
+| `pnpm lint:fix`   | ESLint auto-fix              |
+| `pnpm format`     | Prettier check               |
+| `pnpm format:fix` | Prettier auto-fix            |
+
+## L. Security
 
 Monica keeps its runtime safeguards in code:
 
@@ -688,18 +701,6 @@ Monica keeps its runtime safeguards in code:
 - **SQS dead letter queue**. Messages that fail 3 times are moved to a dead letter queue for investigation. No infinite retry loops, no silent data loss.
 - **Anon share access control**. Anonymous users can only see generations where `share_token IS NOT NULL` via a narrow RLS policy. Private (locked) images are invisible to anon - the public proxy returns 403. No enumeration possible. A separate narrow anon policy grants `SELECT` and `UPDATE` on rows where `status IN ('pending', 'processing')` so the cron safety net can find and advance pending generations server-side.
 - **GDPR data export**. `GET /api/profile/export` returns all personal data (profile, generations, references) as a downloadable JSON file. Share tokens are redacted. Uses the user's authenticated session so RLS scopes all queries.
-
-## L. Scripts
-
-| Command           | Description                  |
-| ----------------- | ---------------------------- |
-| `pnpm dev`        | Start dev server (port 3099) |
-| `pnpm build`      | Production build             |
-| `pnpm start`      | Start production server      |
-| `pnpm lint`       | ESLint check                 |
-| `pnpm lint:fix`   | ESLint auto-fix              |
-| `pnpm format`     | Prettier check               |
-| `pnpm format:fix` | Prettier auto-fix            |
 
 ## M. Community
 

@@ -395,14 +395,13 @@ function ReferenceCard({
   onDownload: () => void;
 }) {
   const [loaded, setLoaded] = useState(false);
-  const [errored, setErrored] = useState(false);
   const hasUrl = !!ref_.downloadUrl;
 
   return (
     <div className="group relative flex flex-col border border-border bg-card transition-colors hover:border-border-light">
       {/* Thumbnail */}
       <div className="relative aspect-square overflow-hidden bg-black/5">
-        {hasUrl && !errored ? (
+        {hasUrl ? (
           <ImageWithLoader
             src={ref_.downloadUrl}
             alt={ref_.name}
@@ -410,21 +409,15 @@ function ReferenceCard({
             loading="lazy"
             loadingLabel="Loading…"
             onLoaded={() => setLoaded(true)}
-            onError={() => setErrored(true)}
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2">
+          <div className="flex h-full w-full items-center justify-center">
             <ImageIcon size={28} className="text-muted-foreground" />
-            {errored && (
-              <span className="text-[10px] text-muted-foreground">
-                Failed to load
-              </span>
-            )}
           </div>
         )}
 
-        {/* Hover overlay - show when image loaded, no URL, or errored */}
-        {(loaded || !hasUrl || errored) && (
+        {/* Hover overlay - only when image is loaded */}
+        {(loaded || !hasUrl) && (
           <div className="absolute inset-0 flex items-end justify-end gap-1.5 bg-black/0 p-2 opacity-0 transition-all group-hover:bg-black/30 group-hover:opacity-100">
             {loaded && (
               <>
