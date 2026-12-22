@@ -13,6 +13,18 @@ All notable changes will be documented here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## Login Page Redesign and Terms of Service
+
+### Added
+
+- **Beta Test Agreement page** (`/terms`) - Legal terms page with 7-clause agreement covering license grant, confidentiality, IP, warranty disclaimer, liability limitation, and governing law. BabySea, Inc. as Company, Monica as Service, You the User as Recipient. Signature block with Geist Mono placeholders (Google account, sign-in acceptance, date). Source of truth: `src/terms/beta-test-agreement.md`.
+- **Goo canvas background** (`cloud/page.tsx`) - Login page now uses the BabySea Goo WebGL canvas (`cdn.babysea.live`) behind the auth card, matching Marsha’s login pattern.
+- **CSP update** (`csp.ts`) - Added `https://cdn.babysea.live` to `script-src` for the Goo canvas script.
+
+### Changed
+
+- **Login page redesigned** (`cloud/page.tsx`) - Replaced plain border card with shadcn `Card` components (`CardHeader`, `CardContent`, `CardFooter`). Cloud icon centered, Google sign-in + “or” separator + Back to Home button layout. Solid dark card (`bg-background`). Terms of service link points to `/terms`.
+
 ## Security Hardening and Generation Pipeline Fixes
 
 Comprehensive security audit and bug fix pass across the generation pipeline, image serving, quota enforcement, and account lifecycle. 15 findings identified and resolved.
@@ -36,7 +48,7 @@ Comprehensive security audit and bug fix pass across the generation pipeline, im
 ### Security
 
 - **Image proxy authentication** (`image/route.ts`) - `/api/image?key=` previously had no auth, relying solely on UUID unguessability. Now requires a session cookie and verifies the authenticated user's ID matches the userId segment in the S3 key path (`output/{userId}/...`, `input/{userId}/...`, `profile-photo/{userId}/...`). All error responses include `Cache-Control: no-store` to prevent CloudFront from caching 401/403/404 errors.
-- **Cron secret query string removed** (`cron/route.ts`, `infra/generation-queue.yml`) — The cron endpoint accepted `?secret=xxx` as a query parameter, which leaks into HTTP access logs and CDN logs. Now only accepts `Authorization: Bearer <CRON_SECRET>` header. The cron Lambda in the CloudFormation template was updated from `url.searchParams.set('secret', ...)` + `mod.get()` to `Authorization: Bearer` header + `mod.request()` to match.
+- **Cron secret query string removed** (`cron/route.ts`, `infra/generation-queue.yml`) - The cron endpoint accepted `?secret=xxx` as a query parameter, which leaks into HTTP access logs and CDN logs. Now only accepts `Authorization: Bearer <CRON_SECRET>` header. The cron Lambda in the CloudFormation template was updated from `url.searchParams.set('secret', ...)` + `mod.get()` to `Authorization: Bearer` header + `mod.request()` to match.
 - **CAS guard on worker claims** (`worker.ts`, `poll/route.ts`, `queue/route.ts`) - Worker claim updates were blind UPDATEs with no WHERE guard on current status. Two workers could race and both claim the same row. Added `claimRow()` helper with `WHERE status IN ('pending','processing') AND (claimed_at IS NULL OR claimed_at < staleThreshold)` and `.select('id')` to verify the claim succeeded. All three callers (cron, poll, SQS) skip processing if the claim fails.
 - **Share token collision retry** (`share/route.ts`) - On the astronomically unlikely unique constraint collision (128-bit token), the UPDATE would fail with a 500. Now retries once with a fresh token on Postgres error code `23505`.
 - **Dashboard auth gate** (`dashboard/layout.tsx`) - Unauthenticated users could access the dashboard shell when `AMPLIFY_BACKEND_URL` or `AMPLIFY_BACKEND_PUBLISHABLE_KEY` was not set (broken deployment). Now redirects to `/cloud` whenever `getServerSession()` returns null, regardless of env var state.

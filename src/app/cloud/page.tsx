@@ -1,13 +1,22 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Cloud, ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, Cloud, Loader2 } from 'lucide-react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { InlineGoogle } from '@/components/icons/inline-oauth';
 import { getBrowserBackend } from '@/lib/database/backend';
 import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { GooBackground } from '@/lib/tools/goo-background';
 
 export default function CloudPage() {
   const router = useRouter();
@@ -75,70 +84,79 @@ export default function CloudPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
-      {/* Nav */}
-      <header className="flex items-center justify-between border-b border-border px-4 py-3 sm:px-6 sm:py-4">
-        <Link href="/" className="flex items-center gap-2.5">
-          <Image src="/icon.png" alt="Monica" width={32} height={32} />
-          <span className="text-base font-semibold tracking-tight text-foreground">
-            Monica
-          </span>
-        </Link>
-      </header>
+    <div className="relative flex min-h-dvh flex-col bg-background">
+      {/* Goo canvas background */}
+      <div className="absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <GooBackground />
+      </div>
 
       {/* Auth Card */}
-      <main className="flex flex-1 items-center justify-center px-4 py-6 sm:px-6">
-        <div className="w-full max-w-sm border border-border bg-card p-6 sm:p-8">
-          <div className="mb-6 flex flex-col items-center text-center">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center bg-primary/10">
-              <Cloud size={22} className="text-primary" />
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4">
+        <Card className="w-full max-w-sm border-border bg-background">
+          <CardHeader className="items-center justify-items-center text-center">
+            <div className="mb-2 flex h-12 w-12 items-center justify-center bg-primary/10">
+              <Cloud size={32} className="text-primary" />
             </div>
-            <h1 className="text-lg font-semibold text-foreground">
-              Monica Cloud
-            </h1>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <CardTitle className="text-lg">Monica Cloud</CardTitle>
+            <CardDescription className="text-sm">
               Sign in to create AI product photos
-            </p>
-          </div>
+            </CardDescription>
+          </CardHeader>
 
-          {error && (
-            <div className="mb-4 border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-              {error}
-            </div>
-          )}
-
-          <Button
-            onClick={handleGoogleSignIn}
-            disabled={loading}
-            variant="outline"
-            className="w-full gap-2.5"
-          >
-            {loading ? (
-              <Loader2 size={16} className="animate-spin" />
-            ) : (
-              <InlineGoogle className="h-4 w-4" />
+          <CardContent className="space-y-4">
+            {error && (
+              <div className="border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-xs text-destructive">
+                {error}
+              </div>
             )}
-            Continue with Google
-          </Button>
 
-          <p className="mt-6 text-center text-[10px] text-muted-foreground">
-            By signing in, you agree to our terms of service.
-          </p>
-
-          <div className="mt-6 border-t border-border pt-4">
             <Button
-              variant="ghost"
-              size="sm"
+              onClick={handleGoogleSignIn}
+              disabled={loading}
+              className="w-full gap-2.5 bg-v-white text-background hover:bg-v-white/90"
+            >
+              {loading ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <InlineGoogle className="h-4 w-4" />
+              )}
+              Continue with Google
+            </Button>
+
+            <div className="flex items-center gap-3">
+              <Separator className="flex-1" />
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                or
+              </span>
+              <Separator className="flex-1" />
+            </div>
+
+            <Button
+              variant="outline"
+              size="default"
               asChild
-              className="w-full gap-1.5 text-muted-foreground"
+              className="w-full gap-1.5"
             >
               <Link href="/">
-                <ArrowLeft size={12} />
-                Back to home
+                <ArrowLeft size={14} />
+                Back to Home
               </Link>
             </Button>
-          </div>
-        </div>
+          </CardContent>
+
+          <CardFooter>
+            <p className="w-full text-center text-[12px] text-muted-foreground">
+              By signing in, you agree to our{' '}
+              <Link
+                href="/terms"
+                className="text-primary underline-offset-2 hover:underline"
+              >
+                terms of service
+              </Link>
+              .
+            </p>
+          </CardFooter>
+        </Card>
       </main>
     </div>
   );

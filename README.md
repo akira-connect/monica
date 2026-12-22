@@ -208,19 +208,21 @@ User → /cloud (Google Sign-in via Cognito)
 
 ### Tech stack
 
-| Layer    | Technology                                                                |
-| -------- | ------------------------------------------------------------------------- |
-| Frontend | Next.js 15.5, React 19, Tailwind CSS 4                                    |
-| Auth     | AWS Amplify Gen 3 (Cognito, Google OAuth)                                 |
-| Database | Amplify Managed Postgres 17 (profiles, generations, references)           |
-| Storage  | Amazon S3 (`input/{userId}/...` uploads, `output/{userId}/...` generated) |
-| LLM      | Amazon Nova 2 Lite via Bedrock Converse API (prompt engineering)          |
-| Image    | Runway (nano_banana_3, gpt_image_2_6_sunburst)                            |
-| Queue    | Amazon SQS FIFO (optional - reliable async task dispatch)                 |
-| Cron     | Amazon EventBridge Scheduler + Lambda (1-min sweep safety net)            |
-| Sharing  | Web Share API, platform share URLs, OG meta tags for rich previews        |
-| Hosting  | AWS Amplify Gen 3                                                         |
-| CI/CD    | GitLab CI (SAST, dependency scanning, secret detection, Gitleaks)         |
+| Layer    | Technology                                                                 |
+| -------- | -------------------------------------------------------------------------- |
+| Frontend | Next.js 15.5 (App Router), React 19, Tailwind CSS 4, Shadcn UI             |
+| Hosting  | AWS Amplify Gen 3 - Hosting · Auth · Database                              |
+| Auth     | AWS Amplify Gen 3 (Cognito, Google OAuth)                                  |
+| Database | Amplify Managed Postgres 17 (profiles, generations, references)            |
+| LLM      | Amazon Bedrock - Nova 2 Lite · Prompts · Captions                          |
+| Image    | Runway - Frontier Image Generation (nano_banana_3, gpt_image_2_6_sunburst) |
+| Storage  | Amazon S3 - Permanent Image Storage                                        |
+| Queue    | Amazon SQS - FIFO Task Queue + DLQ                                         |
+| Workers  | AWS Lambda - Background Workers                                            |
+| Cron     | Amazon EventBridge - 1-min Cron Safety Net                                 |
+| IaC      | AWS CloudFormation - Infrastructure as Code                                |
+| Sharing  | Web Share API, platform share URLs, OG meta tags for rich previews         |
+| CI/CD    | GitLab CI (SAST, dependency scanning, secret detection, Gitleaks)          |
 
 ## D. Database
 
@@ -704,6 +706,7 @@ Monica keeps its runtime safeguards in code:
 - **SQS dead letter queue**. Messages that fail 3 times are moved to a dead letter queue for investigation. No infinite retry loops, no silent data loss.
 - **Anon share access control**. Anonymous users can only see generations where `share_token IS NOT NULL` via a narrow RLS policy. Private (locked) images are invisible to anon - the public proxy returns 403. No enumeration possible. A separate narrow anon policy grants `SELECT` and `UPDATE` on rows where `status IN ('pending', 'processing')` so the cron safety net can find and advance pending generations server-side.
 - **GDPR data export**. `GET /api/profile/export` returns all personal data (profile, generations, references) as a downloadable JSON file. Share tokens are redacted. Uses the user's authenticated session so RLS scopes all queries.
+- **Beta Test Agreement**. The `/terms` page displays the full Beta Test Agreement (BabySea, Inc. as Company, Monica as Service). By signing in, the user accepts the terms. The login page links to `/terms` from the “terms of service” text.
 
 ## M. Community
 

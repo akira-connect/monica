@@ -82,6 +82,39 @@ export default function RootLayout({
       lang="en"
       className={`dark ${GeistSans.variable} ${GeistMono.variable}`}
     >
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'SoftwareApplication',
+              name: 'Monica',
+              description,
+              url: 'https://monica.amplify.app',
+              applicationCategory: 'PhotographyApplication',
+              operatingSystem: 'Web',
+              offers: {
+                '@type': 'Offer',
+                price: '0',
+                priceCurrency: 'USD',
+                description: 'Free tier: 20 AI-generated product photos',
+              },
+              author: {
+                '@type': 'Organization',
+                name: 'BabySea, Inc.',
+                url: 'https://babysea.ai',
+              },
+              license: 'https://www.apache.org/licenses/LICENSE-2.0',
+              codeRepository: 'https://github.com/akira-connect/monica',
+              programmingLanguage: ['TypeScript', 'SQL'],
+              runtimePlatform: 'AWS Amplify Gen 3',
+              keywords:
+                'ai product photography, social media, marketplace, aws amplify, amazon bedrock, generative ai, open source',
+            }),
+          }}
+        />
+      </head>
       <body className="font-sans antialiased">
         <TooltipProvider>
           <AuthCodeExchanger />

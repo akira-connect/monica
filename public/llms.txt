@@ -1,0 +1,54 @@
+# Monica
+
+> Zero-effort AI product photography with agentic prompt engineering, AI captions, 75 social media and marketplace sizes, image access control, and frontier model auto-routing. Built on seven AWS services, deployed from one CLI command.
+
+Monica turns product photos into scroll-stopping social media content. Users pick a vibe, a mood, and a size - Monica handles everything else: prompt engineering via Amazon Bedrock (Nova 2 Lite), image generation via Runway, permanent storage in Amazon S3, and enterprise-grade task recovery via Amazon SQS + AWS Lambda + Amazon EventBridge.
+
+## Links
+
+- [Live App](https://monica.amplify.app)
+- [Source Code](https://github.com/akira-connect/monica)
+- [Demo Video](https://youtu.be)
+- [Article](https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography)
+- [Full LLM Context](https://monica.amplify.app/llms-full.txt)
+
+## What it does
+
+- Converts product photos into platform-ready social media content
+- 75 sizes across Instagram, TikTok, YouTube, Facebook, Pinterest, LinkedIn, Snapchat, X, and 35 marketplace platforms
+- Agentic prompt engineering: Nova 2 Lite translates vibes + moods into optimized photography prompts
+- AI captions: platform-specific with CTAs and hashtags (different tone for LinkedIn vs TikTok)
+- Lock/unlock image security: permanent public URLs that work in OG embeds
+- Edge-cached image delivery via CloudFront (~20ms repeat loads)
+- Five-path generation reliability: browser poll, tab visibility resume, queue kicker, SQS Lambda, EventBridge cron
+- GDPR compliant: account deletion with S3 cleanup, data export, share token redaction
+
+## Architecture (Seven AWS Services + Runway)
+
+1. AWS Amplify Gen 3 - Hosting · Auth · Database
+2. Amazon Bedrock - Nova 2 Lite · Prompts · Captions
+3. Amazon S3 - Permanent Image Storage
+4. Amazon SQS - FIFO Task Queue + DLQ
+5. AWS Lambda - Background Workers
+6. Amazon EventBridge - 1-min Cron Safety Net
+7. AWS CloudFormation - Infrastructure as Code
+8. Runway - Frontier Image Generation
+
+## Tech Stack
+
+- Next.js 15.5 (App Router) + React 19 + TypeScript
+- Tailwind CSS 4 + Shadcn UI
+- Runway SDK (nano_banana_3, gpt_image_2_6_sunburst)
+- AWS Agent Toolkit (aws-amplify v3, amazon-bedrock v10)
+
+## Category
+
+Commercial potential (#commercial-potential)
+
+## Cost
+
+~$23/month at 500 images for one user. AWS infrastructure under $3.06; Runway credits $20.
+
+## License
+
+Apache License 2.0

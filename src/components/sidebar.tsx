@@ -49,7 +49,7 @@ export function Sidebar() {
     <>
       <header className="sticky top-0 z-30 border-b border-border bg-background md:hidden">
         <div className="flex h-12 items-center justify-between px-4">
-          <Link href="/dashboard/studio" className="flex items-center gap-2">
+          <Link href="/" className="flex items-center gap-2">
             <Image src="/icon.png" alt="Monica" width={24} height={24} />
             <span className="text-sm font-semibold text-foreground">
               Monica
@@ -107,12 +107,12 @@ export function Sidebar() {
 
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[220px] flex-col border-r border-border bg-background md:flex">
         {/* Logo */}
-        <div className="flex h-14 items-center gap-2.5 px-5">
+        <Link href="/" className="flex h-14 items-center gap-2.5 px-5">
           <Image src="/icon.png" alt="Monica" width={28} height={28} />
           <span className="text-[15px] font-semibold tracking-tight text-foreground">
             Monica
           </span>
-        </div>
+        </Link>
 
         {/* Nav */}
         <nav className="flex flex-1 flex-col gap-0.5 px-3 pt-2">

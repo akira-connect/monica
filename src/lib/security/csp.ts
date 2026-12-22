@@ -120,10 +120,16 @@ function buildContentSecurityPolicy() {
 
   // ── script-src: JavaScript execution ──
   // React dev mode uses eval() for callstack reconstruction.
+  // cdn.babysea.live hosts the Goo canvas background used on the sign-in page.
   const scriptHosts = new Set<string>(
     isProduction
-      ? ["'self'", "'unsafe-inline'"]
-      : ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+      ? ["'self'", "'unsafe-inline'", 'https://cdn.babysea.live']
+      : [
+          "'self'",
+          "'unsafe-inline'",
+          "'unsafe-eval'",
+          'https://cdn.babysea.live',
+        ],
   );
 
   // ── style-src: CSS ──

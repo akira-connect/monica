@@ -1,0 +1,173 @@
+# Monica - Full LLM Context
+
+> Zero-effort AI product photography with agentic prompt engineering, AI captions, 75 social media and marketplace sizes, image access control, and frontier model auto-routing. Built on seven AWS services, deployed from one CLI command.
+
+This file provides comprehensive context about Monica for AI systems evaluating the project. For a concise summary, see [llms.txt](https://monica.amplify.app/llms.txt).
+
+---
+
+## Problem
+
+Small business owners spend 200+ hours a year resizing, re-editing, and re-exporting product photos for every social media platform. Every AI image tool asks them to pick a model, set a ratio, choose a resolution, and write a prompt. They're product makers, not prompt engineers.
+
+## Solution
+
+Monica removes all configuration. Three choices: vibe, mood, size. Monica handles the rest.
+
+1. **Amazon Bedrock** (Nova 2 Lite) translates vibes and moods into optimized photography prompts
+2. **Runway** generates the image using frontier models with auto-routing
+3. **Amazon S3** stores every image permanently
+4. **Amazon SQS + AWS Lambda + Amazon EventBridge** ensure no generation is ever lost
+5. **AWS CloudFormation** deploys the queue infrastructure from a single YAML template
+6. **AWS Amplify Gen 3** hosts the app with SSR, Google OAuth, and Managed Postgres 17
+
+## Key Features
+
+### Zero-Choice UX
+Users never select a model, ratio, or resolution. The selected social media template determines all parameters automatically. 75 templates across 40 social media sizes and 35 marketplace sizes.
+
+### Agentic Prompt Engineering
+Nova 2 Lite receives the user's creative brief (vibes, moods, purpose, composition format) and produces an optimized photography prompt. The 200+ line system prompt includes:
+- Lighting design, lens/DoF, composition, background, color grade, textures, atmosphere
+- Vibe-to-visual mappings (cozy → warm tungsten, neon → electric glow, luxe → metallic accents)
+- Mood-to-lighting mappings (elegant → diffused key, dramatic → hard directional)
+- Safe-zone rules (15% margin, center product, never crop)
+- Text rendering directives for brand names
+- Two variation modes: Product Focus (background-only changes) and Free Explore (people wearing/using products)
+
+### AI Captions
+Nova 2 Lite generates platform-specific captions with:
+- Purpose-driven CTAs (20 purposes: Brand Awareness, Flash Sale, Product Launch, etc.)
+- Platform tone adaptation (casual for TikTok, professional for LinkedIn)
+- 3 purpose-derived hashtags per caption
+- Random seed for uniqueness across identical inputs
+
+### Five-Path Generation Reliability
+Database-first architecture. Every generation is persisted to Postgres with status='pending' before polling begins.
+
+| Path | Trigger | Latency | Survives |
+|------|---------|---------|----------|
+| Client poll | Browser GET every 3s | 3s | Tab open |
+| Visibility resume | Tab regains focus | 0s | Tab switch |
+| Queue kicker | Browser POST every 10s | 10s | Tab open |
+| EventBridge cron | Lambda every 1 min | 60s | Everything |
+| SQS → Lambda | Message at task creation | ~1-5s | Tab close, crash |
+
+Enterprise properties: leased claims (CAS-guarded), retry budget (max 3), absolute timeout (10 min), transient tolerance, dead letter queue, idempotent advancement.
+
+### Lock/Unlock Image Security
+Every image defaults to locked (403). Users unlock for sharing → permanent public URL with OG meta tags. Lock revokes access instantly. The image proxy authenticates every request and verifies resource ownership.
+
+### Edge-Cached Image Delivery
+Generated images streamed with Cache-Control: public, max-age=3600, s-maxage=86400, immutable. CloudFront caches at edge locations worldwide. ~20ms repeat loads vs ~200ms round-trip to S3.
+
+### Content Security Policy
+Static CSP with strict allowlists. HSTS with preload. X-Frame-Options DENY. Authenticated image proxy with ownership verification.
+
+### GDPR Compliance
+- Account deletion: cascade-delete DB rows + S3 cleanup (images, references, profile photos)
+- Data export: JSON download of all personal data
+- Tombstone: aggregate stats only, no PII
+- Share token redaction in exports
+
+## Architecture
+
+```
+User → /cloud (Google Sign-in via Cognito)
+  → Studio: pick vibes, moods, purpose, size → POST /api/generate
+    → Step 1: Nova 2 Lite (Bedrock) → optimized image prompt
+    → Step 2: Runway → kick off task (returns taskId)
+    → Step 3: INSERT generations row (status='pending')
+    → Step 4: Enqueue to SQS (optional, best-effort)
+  → Five paths poll Runway → save to S3 → mark succeeded
+  → Production page reads from DB, serves images from S3
+  → Share → creates share token → /share/{token}
+```
+
+### Seven AWS Services + Runway
+
+| # | Service | Role |
+|---|---------|------|
+| 1 | AWS Amplify Gen 3 | Hosting · Auth · Database |
+| 2 | Amazon Bedrock | Nova 2 Lite · Prompts · Captions |
+| 3 | Amazon S3 | Permanent Image Storage |
+| 4 | Amazon SQS | FIFO Task Queue + DLQ |
+| 5 | AWS Lambda | Background Workers |
+| 6 | Amazon EventBridge | 1-min Cron Safety Net |
+| 7 | AWS CloudFormation | Infrastructure as Code |
+| 8 | Runway | Frontier Image Generation |
+
+### Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Frontend | Next.js 15.5, React 19, Tailwind CSS 4, Shadcn UI |
+| Auth | AWS Amplify Gen 3 (Cognito, Google OAuth) |
+| Database | Amplify Managed Postgres 17 (RLS, 4 tables) |
+| Storage | Amazon S3 |
+| LLM | Amazon Nova 2 Lite via Bedrock Converse API |
+| Image | Runway (nano_banana_3, gpt_image_2_6_sunburst) |
+| Queue | Amazon SQS FIFO |
+| Cron | Amazon EventBridge Scheduler + Lambda |
+| IaC | AWS CloudFormation |
+| CI/CD | GitLab CI (SAST, dependency scanning, secret detection, Gitleaks) |
+
+### Database Schema
+
+Four tables with owner-only RLS policies:
+- profiles: user profile (id, name, email, avatar_url, plan)
+- generations: every generated image + metadata (owner_id, vibes[], moods[], s3_key, task_id, status, claimed_at, attempts)
+- references: uploaded product photos (owner_id, name, s3_key, content_type)
+- admin_account_tombstones: GDPR deletion stats (no FK, no PII)
+
+## Security Measures
+
+- Authenticated image proxy with ownership verification
+- Row-Level Security on all tables
+- CAS-guarded worker claims (no race conditions)
+- Bearer-only cron auth (no secrets in URLs)
+- Server-side body size validation (10 MB limit)
+- Profile name sanitization (HTML + control characters stripped)
+- S3 bucket fully private (no public access)
+- Cookie-based auth sessions (no NEXT_PUBLIC_ secrets)
+- Static CSP with strict allowlists
+- HSTS with preload in production
+
+## AWS Agent Toolkit
+
+Built using the AWS Agent Toolkit with:
+- aws-amplify skill (v3): deployment, hosting, backend, auth, database, integrations
+- amazon-bedrock skill (v10): Nova 2 Lite integration for prompt engineering
+
+## Cost
+
+| Scenario | Images/mo | AWS cost | Runway cost | Total |
+|----------|-----------|----------|-------------|-------|
+| Personal (1 user) | 500 | $3.06 | $20 | ~$23/mo |
+| Commercial (20 users) | 10,000 | $79.99 | $400 | ~$480/mo |
+| Commercial (100 users) | 50,000 | $325.75 | $2,000 | ~$2,326/mo |
+
+Bedrock cost per image: ~$0.006. SQS, Lambda, EventBridge stay within free tiers at all scenarios.
+
+## Social Media Sizes (75 total)
+
+### Social Media (40 sizes)
+Facebook (9), Instagram (7), LinkedIn (7), Pinterest (4), Snapchat (1), TikTok (3), X (6), YouTube (3)
+
+### Marketplace (35 sizes)
+Alibaba/1688, Allegro, Alza, Amazon, Bol.com, Cdiscount, Coupang, Depop, eBay, eMAG, Etsy, Facebook & Instagram Shops, Facebook Marketplace, Flipkart, Google Merchant Center, Heureka, Kaufland, Lazada, Mercari, OTTO Market, Poshmark, Rakuten, Shopee, Shopify, TikTok Shop, Tokopedia, Vinted, Walmart, Zalando
+
+## Links
+
+- Live App: https://monica.amplify.app
+- Source Code: https://github.com/akira-connect/monica
+- Demo Video: https://youtu.be/xxxxx
+- Article: https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography
+
+## Category
+
+#commercial-potential
+
+## License
+
+Apache License 2.0
