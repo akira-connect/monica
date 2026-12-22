@@ -6,7 +6,6 @@
  * Fire-and-poll pattern:
  *   createImageTask()  - kicks off a generation, returns taskId (fast, <2s)
  *   getTaskStatus()    - checks task status by ID (fast, <2s)
- *   generateImage()    - legacy: create + poll in one call (can take 60s+)
  *
  * 2 models:
  *   - nano_banana_3 (Google) - fast, good quality, t2i + i2i
@@ -16,7 +15,7 @@
  * Output is always PNG for best quality.
  */
 
-import RunwayML, { TaskFailedError } from '@runwayml/sdk';
+import RunwayML from '@runwayml/sdk';
 import { resolveModelRatio } from '../tools/ratio-map';
 
 // Lazy-init: SDK throws at construction if RUNWAYML_API_SECRET is missing,
@@ -44,11 +43,6 @@ export interface RunwayGenerateOptions {
   model?: string;
   ratio?: string;
   referenceImageUrl?: string;
-}
-
-export interface RunwayResult {
-  outputUrl: string | null;
-  model: string;
 }
 
 export interface TaskStatus {
@@ -128,82 +122,4 @@ export async function getTaskStatus(taskId: string): Promise<TaskStatus> {
   }
 
   return base;
-}
-
-// ── Legacy: single-call generate (kept for reference) ────
-
-/**
- * Generate an image via Runway SDK.
- * Uses waitForTaskOutput() - can take 30-60s. Avoid in serverless routes.
- */
-export async function generateImage(
-  options: RunwayGenerateOptions,
-): Promise<RunwayResult> {
-  const {
-    prompt,
-    model = DEFAULT_MODEL,
-    ratio = '1:1',
-    referenceImageUrl,
-  } = options;
-
-  const modelSlug = model as 'nano_banana_3' | 'gpt_image_2_6_sunburst';
-  const nativeRatio = resolveModelRatio(modelSlug, ratio);
-
-  try {
-    if (model === 'gpt_image_2_6_sunburst') {
-      const task = await getClient()
-        .textToImage.create({
-          model: 'gpt_image_2_6_sunburst',
-          promptText: prompt,
-          ratio: nativeRatio as '1920:1920',
-          outputFormat: 'png',
-          quality: 'high',
-          reasoningEffort: 'high',
-          background: 'auto',
-          outputCount: 1,
-          ...(referenceImageUrl
-            ? {
-                referenceImages: [
-                  { uri: referenceImageUrl, tag: REFERENCE_TAG },
-                ],
-              }
-            : {}),
-        })
-        .waitForTaskOutput();
-
-      return {
-        outputUrl: task.output?.[0] || null,
-        model,
-      };
-    }
-
-    const task = await getClient()
-      .textToImage.create({
-        // @ts-expect-error - nano_banana_3 exists server-side, SDK types lag behind
-        model: 'nano_banana_3',
-        promptText: prompt,
-        ratio: nativeRatio as '1024:1024',
-        thinkingLevel: 'medium',
-        outputCount: 1,
-        ...(referenceImageUrl
-          ? {
-              referenceImages: [{ uri: referenceImageUrl, tag: REFERENCE_TAG }],
-            }
-          : {}),
-      })
-      .waitForTaskOutput();
-
-    return {
-      outputUrl: task.output?.[0] || null,
-      model,
-    };
-  } catch (error) {
-    if (error instanceof TaskFailedError) {
-      const details = error.taskDetails as { failure?: string };
-      throw new Error(
-        `Image generation failed: ${details.failure || 'Unknown error'}`,
-      );
-    }
-    throw error;
-  }
 }

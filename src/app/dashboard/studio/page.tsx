@@ -111,7 +111,7 @@ export default function StudioPage() {
         const { count } = await backend
           .from('generations')
           .select('id', { count: 'exact', head: true })
-          .neq('s3_key', '');
+          .eq('status', 'succeeded');
         if ((count ?? 0) >= 20) {
           setQuotaReached(true);
         }

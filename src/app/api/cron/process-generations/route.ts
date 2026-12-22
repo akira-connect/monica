@@ -13,9 +13,11 @@ import { processAllPending } from '@/lib/generation/worker';
  * Triggered by:
  *   - EventBridge Scheduler (every 1 minute in production)
  *   - Amplify cron config
- *   - Manual: GET /api/cron/process-generations?secret=xxx
+ *   - Manual: curl -H "Authorization: Bearer $CRON_SECRET" /api/cron/process-generations
  *
- * Protected by CRON_SECRET to prevent unauthorized invocations.
+ * Protected by CRON_SECRET via Bearer header only.
+ * Query string auth is intentionally NOT supported - secrets in URLs
+ * leak into HTTP access logs, CDN logs, and browser history.
  * Uses anon/service-level client (no user session) so it can
  * process rows for ALL users. RLS is bypassed for cron operations.
  *
@@ -25,8 +27,8 @@ import { processAllPending } from '@/lib/generation/worker';
  * should configure this with a service-role token.
  */
 export async function GET(request: NextRequest) {
-  // Auth: require CRON_SECRET
-  const secret = request.nextUrl.searchParams.get('secret');
+  // Auth: require CRON_SECRET via Bearer header only.
+  // Query string auth is NOT supported - secrets in URLs leak into logs.
   const authHeader = request.headers.get('authorization');
   const bearerToken = authHeader?.replace('Bearer ', '');
 
@@ -38,7 +40,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (secret !== cronSecret && bearerToken !== cronSecret) {
+  if (bearerToken !== cronSecret) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

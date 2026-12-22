@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Quota gate: count successful generations (s3_key != '')
+    // Quota gate: count generations with status='succeeded'
     const accessToken = session.access_token;
     if (accessToken) {
       try {
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
         const { count } = await backend
           .from('generations')
           .select('id', { count: 'exact', head: true })
-          .neq('s3_key', '');
+          .eq('status', 'succeeded');
         if ((count ?? 0) >= QUOTA.MAX_GENERATIONS) {
           return NextResponse.json(
             {
@@ -52,8 +52,9 @@ export async function POST(request: NextRequest) {
             { status: 429 },
           );
         }
-      } catch {
+      } catch (err) {
         // Quota check failed - allow generation (fail open)
+        console.warn('[/api/generate] Quota check failed, allowing:', err);
       }
     }
 
@@ -95,6 +96,20 @@ export async function POST(request: NextRequest) {
             'Missing required fields: vibes, moods, purpose, platform, format, ratio, width, height',
         },
         { status: 400 },
+      );
+    }
+
+    // Body size gate: reject oversized image data URLs.
+    // Client limits uploads to 5 MB (≈6.7 MB as base64). We allow 10 MB
+    // as a generous server-side safety net to prevent OOM and serverless
+    // body-size errors from malicious or buggy callers.
+    // Note: .length counts UTF-16 code units, which equals bytes for
+    // ASCII-only base64 data URLs.
+    const MAX_IMAGE_DATA_URL_LENGTH = 10 * 1024 * 1024; // 10 MB
+    if (imageDataUrl && imageDataUrl.length > MAX_IMAGE_DATA_URL_LENGTH) {
+      return NextResponse.json(
+        { error: 'Image too large. Maximum upload size is 5 MB.' },
+        { status: 413 },
       );
     }
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '@/lib/authentication/auth';
 import { createClientFromEnv } from '@aws-amplifygen3/backend-client-js';
-import { getDownloadUrl } from '@/lib/storage/aws-s3';
+import { getDownloadUrl, deleteFromS3 } from '@/lib/storage/aws-s3';
 
 /**
  * PATCH /api/profile
@@ -22,8 +22,16 @@ export async function PATCH(request: NextRequest) {
     const updates: Record<string, string> = {};
 
     if (typeof body.name === 'string') {
-      const trimmed = body.name.trim().slice(0, 100);
-      if (trimmed.length > 0) updates.name = trimmed;
+      // Strip HTML tags and control characters for defense-in-depth,
+      // then trim whitespace and limit to 100 chars.
+      const noHtml = body.name.replace(/<[^>]*>/g, '');
+      /* eslint-disable no-control-regex */
+      const sanitized = noHtml
+        .replace(/[\x00-\x1F\x7F]/g, '')
+        .trim()
+        .slice(0, 100);
+      /* eslint-enable no-control-regex */
+      if (sanitized.length > 0) updates.name = sanitized;
     }
     if (typeof body.avatarUrl === 'string') {
       const val = body.avatarUrl.trim();
@@ -136,15 +144,19 @@ export async function GET() {
 /**
  * DELETE /api/profile
  *
- * GDPR-compliant account deletion with tombstone snapshot.
+ * GDPR-compliant account deletion with tombstone snapshot and S3 cleanup.
  *
- * Phase 1: Snapshot aggregate stats into admin_account_tombstones.
- *          Only platform-side numbers (generation counts, click totals,
- *          platform/vibe/mood breakdowns). No PII, no prompts, no images.
+ * Phase 1:   Snapshot aggregate stats into admin_account_tombstones.
+ *            Only platform-side numbers (generation counts, click totals,
+ *            platform/vibe/mood breakdowns). No PII, no prompts, no images.
  *
- * Phase 2: Delete the profile row. Generations and references cascade-delete
- *          via the FK on owner_id → auth.user(id) ON DELETE CASCADE.
- *          The tombstone table has NO FK, so it survives the cascade.
+ * Phase 1.5: Delete all S3 objects owned by this user (output images,
+ *            reference uploads, profile photo). Best-effort - does not
+ *            block account deletion if S3 is unreachable.
+ *
+ * Phase 2:   Delete the profile row. Generations and references cascade-delete
+ *            via the FK on owner_id → auth.user(id) ON DELETE CASCADE.
+ *            The tombstone table has NO FK, so it survives the cascade.
  */
 export async function DELETE() {
   try {
@@ -161,20 +173,24 @@ export async function DELETE() {
     });
 
     // Phase 1: Snapshot aggregate stats before cascade wipes data
+    // Also collect S3 keys for Phase 1.5 cleanup.
+    const s3KeysToDelete: string[] = [];
+
     try {
       const { data: generations } = await backend
         .from('generations')
         .select(
-          'platform, format, ratio, vibes, moods, purpose, favorite, share_token, click_count, created_at',
+          's3_key, platform, format, ratio, vibes, moods, purpose, favorite, share_token, click_count, created_at',
         )
         .eq('owner_id', userId);
 
       const { data: references } = await backend
         .from('references')
-        .select('id')
+        .select('id, s3_key')
         .eq('owner_id', userId);
 
       const items = (generations ?? []) as {
+        s3_key: string;
         platform: string;
         format: string;
         ratio: string;
@@ -235,9 +251,61 @@ export async function DELETE() {
         user_id: userId,
         stats,
       });
+
+      // Collect S3 keys for Phase 1.5 cleanup
+      for (const g of items) {
+        if (g.s3_key) s3KeysToDelete.push(g.s3_key);
+      }
+      for (const r of (references ?? []) as { s3_key: string }[]) {
+        if (r.s3_key) s3KeysToDelete.push(r.s3_key);
+      }
     } catch (tombstoneErr) {
       // Tombstone is best-effort - don't block deletion on snapshot failure
       console.error('[/api/profile] Tombstone snapshot failed:', tombstoneErr);
+    }
+
+    // Phase 1.5: Delete all S3 objects owned by this user.
+    // Best-effort - GDPR requires data deletion, but we don't block
+    // account deletion if S3 is temporarily unreachable. The profile
+    // photo uses a predictable key pattern so we always attempt it.
+    //
+    // S3 layout:
+    //   output/{userId}/{generationId}.png   - generated images
+    //   input/{userId}/{referenceId}/{name}  - reference uploads
+    //   profile-photo/{userId}/avatar.{ext}  - profile photos
+    try {
+      // Add profile photo key from the actual DB record (avoids
+      // guessing extensions). Fall back to common extensions if the
+      // profile query failed in Phase 1.
+      const { data: profileRow } = await backend
+        .from('profiles')
+        .select('avatar_url')
+        .eq('id', userId)
+        .single();
+
+      if (profileRow?.avatar_url?.startsWith('profile-photo/')) {
+        s3KeysToDelete.push(profileRow.avatar_url);
+      } else {
+        // Profile not found or avatar is an external URL - try common extensions
+        for (const ext of ['png', 'jpg', 'webp']) {
+          s3KeysToDelete.push(`profile-photo/${userId}/avatar.${ext}`);
+        }
+      }
+
+      // Delete all collected keys in parallel (S3 DeleteObject is
+      // idempotent - deleting a non-existent key is a no-op).
+      const BATCH_SIZE = 20;
+      for (let i = 0; i < s3KeysToDelete.length; i += BATCH_SIZE) {
+        const batch = s3KeysToDelete.slice(i, i + BATCH_SIZE);
+        await Promise.allSettled(batch.map((key) => deleteFromS3(key)));
+      }
+
+      console.log(
+        `[/api/profile] Deleted ${s3KeysToDelete.length} S3 objects for user ${userId}`,
+      );
+    } catch (s3Err) {
+      // S3 cleanup is best-effort - don't block account deletion
+      console.error('[/api/profile] S3 cleanup failed:', s3Err);
     }
 
     // Phase 2: Delete profile (generations + references cascade via FK)

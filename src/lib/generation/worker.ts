@@ -43,6 +43,7 @@ export interface GenerationRow {
   created_at: string;
   s3_key: string;
   image_url: string;
+  error: string;
 }
 
 export interface ProcessResult {
@@ -70,11 +71,29 @@ export async function advanceGeneration(
   gen: GenerationRow,
 ): Promise<ProcessResult> {
   // Already terminal - return cached result
-  if (gen.status === 'succeeded' || gen.status === '') {
+  if (gen.status === 'succeeded') {
     const url = gen.s3_key
       ? `/api/image?key=${encodeURIComponent(gen.s3_key)}`
       : gen.image_url;
     return { status: 'succeeded', url };
+  }
+
+  // Legacy rows (pre-migration, status='') - only treat as succeeded
+  // if they actually have image data. Otherwise mark as failed in DB
+  // to prevent repeated re-processing by cron.
+  if (gen.status === '') {
+    if (gen.s3_key || gen.image_url) {
+      const url = gen.s3_key
+        ? `/api/image?key=${encodeURIComponent(gen.s3_key)}`
+        : gen.image_url;
+      return { status: 'succeeded', url };
+    }
+    // Legacy row with no image data - mark as permanently failed in DB
+    await updateRow(backend, gen.id, {
+      status: 'failed',
+      error: 'Legacy generation with no image data',
+    });
+    return { status: 'failed', error: 'Legacy generation with no image data' };
   }
   if (gen.status === 'failed') {
     return { status: 'failed', error: 'Generation failed' };
@@ -113,16 +132,25 @@ export async function advanceGeneration(
     return { status: 'failed', error: 'Missing task ID' };
   }
 
+  // ── Increment attempts NOW (before Runway call) ───────────
+  // This ensures that if the worker crashes mid-poll, the next
+  // pickup sees the correct count. Callers (cron, SQS, poll) must
+  // NOT pre-increment - only advanceGeneration() burns the budget.
+  const newAttempts = gen.attempts + 1;
+  await updateRow(backend, gen.id, { attempts: newAttempts });
+
   // ── Stage 1: Poll Runway ──────────────────────────────────
   try {
     const task = await getTaskStatus(gen.task_id);
 
-    // Still running - don't touch the row
+    // Still running - roll back the attempt increment (this wasn't a real
+    // processing attempt, Runway just hasn't finished yet) and return.
     if (
       task.status === 'PENDING' ||
       task.status === 'THROTTLED' ||
       task.status === 'RUNNING'
     ) {
+      await updateRow(backend, gen.id, { attempts: gen.attempts });
       return { status: 'pending', progress: task.progress };
     }
 
@@ -166,11 +194,13 @@ export async function advanceGeneration(
       : imageUrl;
     return { status: 'succeeded', url: finalUrl };
   } catch (error) {
-    // Transient error - release claim, DON'T increment attempts
+    // Transient error - release claim AND roll back the attempt increment.
+    // The attempt didn't reach Runway successfully, so don't burn the budget.
     console.error('[worker] Transient error polling Runway:', error);
     await updateRow(backend, gen.id, {
       status: 'pending',
       claimed_at: null,
+      attempts: gen.attempts, // restore original count
     });
     return { status: 'pending', error: 'Transient error, will retry' };
   }
@@ -191,7 +221,7 @@ export async function processAllPending(
   const { data: rows } = await backend
     .from('generations')
     .select(
-      'id, task_id, status, owner_id, claimed_at, attempts, created_at, s3_key, image_url',
+      'id, task_id, status, owner_id, claimed_at, attempts, created_at, s3_key, image_url, error',
     )
     .in('status', ['pending', 'processing'])
     .or(`claimed_at.is.null,claimed_at.lt.${staleThreshold}`)
@@ -204,18 +234,14 @@ export async function processAllPending(
 
   for (const row of rows as GenerationRow[]) {
     try {
-      const newAttempts = row.attempts + 1;
-      await updateRow(backend, row.id, {
-        status: 'processing',
-        claimed_at: now,
-        attempts: newAttempts,
-      });
+      // CAS claim - skip if another worker got there first.
+      const claimed = await claimRow(backend, row.id, now, staleThreshold);
+      if (!claimed) continue;
 
       const result = await advanceGeneration(backend, {
         ...row,
         status: 'processing',
         claimed_at: now,
-        attempts: newAttempts,
       });
 
       stats.processed++;
@@ -240,4 +266,29 @@ async function updateRow(
   data: Record<string, unknown>,
 ) {
   await backend.from('generations').update(data).eq('id', id);
+}
+
+/**
+ * Atomically claim a generation row for processing (CAS guard).
+ *
+ * Returns true if the claim succeeded, false if another worker already
+ * claimed it. Uses a WHERE guard so the UPDATE only matches rows that
+ * are still in a claimable state: status IN ('pending','processing')
+ * AND (claimed_at IS NULL OR claimed_at < staleThreshold).
+ */
+export async function claimRow(
+  backend: Backend,
+  id: string,
+  now: string,
+  staleThreshold: string,
+): Promise<boolean> {
+  const { data } = await backend
+    .from('generations')
+    .update({ status: 'processing', claimed_at: now })
+    .eq('id', id)
+    .in('status', ['pending', 'processing'])
+    .or(`claimed_at.is.null,claimed_at.lt.${staleThreshold}`)
+    .select('id');
+
+  return !!data?.length;
 }

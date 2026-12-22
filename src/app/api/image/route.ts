@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDownloadUrl, getFromS3 } from '@/lib/storage/aws-s3';
+import { getServerSession } from '@/lib/authentication/auth';
 
 /**
  * S3 image proxy with edge caching.
@@ -21,25 +22,64 @@ import { getDownloadUrl, getFromS3 } from '@/lib/storage/aws-s3';
  *   Avatars can change, so presigned URLs are more appropriate.
  *
  * Security:
+ *   - Requires authentication (session cookie)
+ *   - Verifies the authenticated user owns the requested key
  *   - Only allows output/, input/, profile-photo/ key prefixes
  *   - Blocks path traversal (.. and //)
- *   - No auth required: S3 key structure is unguessable (UUIDs)
+ *
+ * S3 key layout:
+ *   output/{userId}/{generationId}.png
+ *   input/{userId}/{referenceId}/{filename}
+ *   profile-photo/{userId}/avatar.{ext}
+ *
+ * The second path segment is always the owner's userId.
  */
 export async function GET(request: NextRequest) {
   const key = request.nextUrl.searchParams.get('key');
   if (!key) {
-    return NextResponse.json({ error: 'Missing key' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Missing key' },
+      { status: 400, headers: { 'Cache-Control': 'no-store' } },
+    );
   }
 
   // Path validation: only allow safe prefixes
   const ALLOWED_PREFIXES = ['output/', 'input/', 'profile-photo/'];
   if (!ALLOWED_PREFIXES.some((p) => key.startsWith(p))) {
-    return NextResponse.json({ error: 'Invalid key' }, { status: 403 });
+    return NextResponse.json(
+      { error: 'Invalid key' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } },
+    );
   }
 
   // Block path traversal
   if (key.includes('..') || key.includes('//')) {
-    return NextResponse.json({ error: 'Invalid key' }, { status: 403 });
+    return NextResponse.json(
+      { error: 'Invalid key' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+
+  // Auth gate: verify the session user owns this key.
+  // All S3 keys follow {prefix}/{userId}/... so the userId is the second segment.
+  const session = await getServerSession();
+  if (!session?.user?.id) {
+    return NextResponse.json(
+      { error: 'Not authenticated' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+
+  const segments = key.split('/');
+  // output/{userId}/... → segments[1]
+  // input/{userId}/...  → segments[1]
+  // profile-photo/{userId}/... → segments[1]
+  const keyUserId = segments[1];
+  if (!keyUserId || keyUserId !== session.user.id) {
+    return NextResponse.json(
+      { error: 'Forbidden' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } },
+    );
   }
 
   try {
@@ -49,7 +89,10 @@ export async function GET(request: NextRequest) {
       const body = s3Res.Body;
 
       if (!body) {
-        return NextResponse.json({ error: 'Image not found' }, { status: 404 });
+        return NextResponse.json(
+          { error: 'Image not found' },
+          { status: 404, headers: { 'Cache-Control': 'no-store' } },
+        );
       }
 
       return new NextResponse(body.transformToWebStream(), {
@@ -70,6 +113,9 @@ export async function GET(request: NextRequest) {
     const url = await getDownloadUrl(key, 3600);
     return NextResponse.redirect(url);
   } catch {
-    return NextResponse.json({ error: 'Failed to get image' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Failed to get image' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } },
+    );
   }
 }

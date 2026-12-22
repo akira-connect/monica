@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
         const { count } = await quotaBackend
           .from('generations')
           .select('id', { count: 'exact', head: true })
-          .neq('s3_key', '');
+          .eq('status', 'succeeded');
         if ((count ?? 0) >= QUOTA.MAX_GENERATIONS) {
           return NextResponse.json(
             {
@@ -39,8 +39,9 @@ export async function POST(request: NextRequest) {
             { status: 429 },
           );
         }
-      } catch {
+      } catch (err) {
         // Quota check failed - allow caption (fail open)
+        console.warn('[/api/caption] Quota check failed, allowing:', err);
       }
     }
 

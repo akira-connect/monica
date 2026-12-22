@@ -198,7 +198,7 @@ build:app:
     - pnpm build
 
 package:check:
-  description: Gate — all verify, test, and build jobs passed
+  description: Gate - all verify, test, and build jobs passed
   stage: build
   image: node:24-bookworm
   cache: []

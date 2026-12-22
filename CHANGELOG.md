@@ -13,6 +13,36 @@ All notable changes will be documented here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## Security Hardening and Generation Pipeline Fixes
+
+Comprehensive security audit and bug fix pass across the generation pipeline, image serving, quota enforcement, and account lifecycle. 15 findings identified and resolved.
+
+### Changed
+
+- **Quota counting** (`generate/route.ts`, `caption/route.ts`, `studio/page.tsx`, `profile/page.tsx`) - Changed from `.neq('s3_key', '')` to `.eq('status', 'succeeded')` across all 5 quota check locations. Generations that succeeded but had S3 copy failures now correctly count toward the 20-image quota. Added `console.warn` to fail-open catch blocks for observability.
+- **Backend client documentation** (`backend.ts`) - Added documentation explaining the module-level singleton lifecycle: safe for serverless, Amplify client handles reconnection internally for persistent servers.
+
+### Removed
+
+- **Legacy `generateImage()` function** (`runway.ts`) - Removed the blocking `waitForTaskOutput()` function (~85 lines) that could cause 30-60s serverless timeouts if accidentally imported. Also removed the unused `RunwayResult` interface and `TaskFailedError` import.
+
+### Fixed
+
+- **Legacy status treated as succeeded** (`worker.ts`) - Rows with empty `status` (pre-migration) and no image data were silently reported as "succeeded" with broken URLs. Now: empty-status rows without `s3_key` or `image_url` are marked `failed` in the database to prevent repeated cron re-processing.
+- **Attempt counter double-counted** (`worker.ts`, `queue/route.ts`) - Callers (cron, SQS) incremented `attempts` before calling `advanceGeneration()`, which checked `attempts >= MAX_ATTEMPTS`. A generation that failed transiently twice was killed on the third pickup without actually retrying. Fix: only `advanceGeneration()` owns the attempt increment; callers just claim the row. Transient errors and still-running Runway tasks roll back the increment.
+- **S3 orphans after account deletion** (`profile/route.ts`) - `DELETE /api/profile` cascaded DB rows but never deleted S3 objects. Output images, reference uploads, and profile photos remained in S3 forever. Added Phase 1.5: collects all S3 keys from generations, references, and the actual `profiles.avatar_url`, then deletes in parallel batches before the DB cascade. Best-effort - does not block deletion if S3 is unreachable.
+- **Poll endpoint error field** (`poll/route.ts`) - Failed generations returned `row.image_url` as the error message instead of `row.error`. A partially-processed row (got an image URL then failed) would show a URL as the error. Fixed to read the `error` column. Added `error` to `GenerationRow` interface and all `GEN_COLUMNS` SELECT strings.
+
+### Security
+
+- **Image proxy authentication** (`image/route.ts`) - `/api/image?key=` previously had no auth, relying solely on UUID unguessability. Now requires a session cookie and verifies the authenticated user's ID matches the userId segment in the S3 key path (`output/{userId}/...`, `input/{userId}/...`, `profile-photo/{userId}/...`). All error responses include `Cache-Control: no-store` to prevent CloudFront from caching 401/403/404 errors.
+- **Cron secret query string removed** (`cron/route.ts`) - The cron endpoint accepted `?secret=xxx` as a query parameter, which leaks into HTTP access logs and CDN logs. Now only accepts `Authorization: Bearer <CRON_SECRET>` header.
+- **CAS guard on worker claims** (`worker.ts`, `poll/route.ts`, `queue/route.ts`) - Worker claim updates were blind UPDATEs with no WHERE guard on current status. Two workers could race and both claim the same row. Added `claimRow()` helper with `WHERE status IN ('pending','processing') AND (claimed_at IS NULL OR claimed_at < staleThreshold)` and `.select('id')` to verify the claim succeeded. All three callers (cron, poll, SQS) skip processing if the claim fails.
+- **Share token collision retry** (`share/route.ts`) - On the astronomically unlikely unique constraint collision (128-bit token), the UPDATE would fail with a 500. Now retries once with a fresh token on Postgres error code `23505`.
+- **Dashboard auth gate** (`dashboard/layout.tsx`) - Unauthenticated users could access the dashboard shell when `AMPLIFY_BACKEND_URL` or `AMPLIFY_BACKEND_PUBLISHABLE_KEY` was not set (broken deployment). Now redirects to `/cloud` whenever `getServerSession()` returns null, regardless of env var state.
+- **Profile name sanitization** (`profile/route.ts`) - Added HTML tag stripping and control character removal before storing display names. Defense-in-depth against future `dangerouslySetInnerHTML` usage.
+- **Body size validation** (`generate/route.ts`) - The `/api/generate` endpoint accepted unbounded base64 `imageDataUrl` in the POST body. Added server-side 10 MB limit (client enforces 5 MB). Returns 413 with user-friendly message.
+
 ## GDPR Data Export, Prompt Engineering, and Profile Layout
 
 ### Changed

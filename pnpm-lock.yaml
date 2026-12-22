@@ -67,8 +67,8 @@ catalogs:
       specifier: 16.2.0
       version: 16.2.0
     lucide-react:
-      specifier: 0.513.0
-      version: 0.513.0
+      specifier: 1.74.0
+      version: 1.74.0
     next:
       specifier: 15.5.31
       version: 15.5.31
@@ -149,7 +149,7 @@ importers:
         version: 1.10.0(next@15.5.31(@babel/core@7.29.20)(@opentelemetry/api@1.9.1)(@types/node@22.15.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0))
       lucide-react:
         specifier: 'catalog:'
-        version: 0.513.0(react@19.1.0)
+        version: 1.74.0(@types/react@19.1.0)(react@19.1.0)
       next:
         specifier: 'catalog:'
         version: 15.5.31(@babel/core@7.29.20)(@opentelemetry/api@1.9.1)(@types/node@22.15.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
@@ -1979,10 +1979,14 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-react@0.513.0:
-    resolution: {integrity: sha512-CJZKq2g8Y8yN4Aq002GahSXbG2JpFv9kXwyiOAMvUBv7pxeOFHUWKB0mO7MiY4ZVFCV4aNjv2BJFq/z3DgKPQg==}
+  lucide-react@1.74.0:
+    resolution: {integrity: sha512-A1doIs/1fj1WnPbtIT7WRiM6Kvw5NUg+BtkoOh3Shpr4obwSDVt6WxCEcNH56EWprzuCoKle1OF0RqIkojwL1A==}
     peerDependencies:
+      '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   merge-stream@2.0.0:
     resolution: {integrity: sha512-abv/qOcuPfk3URPfDzmZU1LKmuw8kT+0nIHvKrKgFrwifol/doWcdA4ZqsWQ8ENrFKkd67Mfpo/LovbIUsbt3w==}
@@ -4411,9 +4415,11 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  lucide-react@0.513.0(react@19.1.0):
+  lucide-react@1.74.0(@types/react@19.1.0)(react@19.1.0):
     dependencies:
       react: 19.1.0
+    optionalDependencies:
+      '@types/react': 19.1.0
 
   merge-stream@2.0.0: {}
 

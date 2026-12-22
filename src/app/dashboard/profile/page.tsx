@@ -92,20 +92,20 @@ export default function ProfilePage() {
         return;
       }
       try {
-        // Count successful generations (s3_key != '')
+        // Count successful generations
         const { count: genCount } = await backend
           .from('generations')
           .select('id', { count: 'exact', head: true })
-          .neq('s3_key', '');
+          .eq('status', 'succeeded');
         setGenerationCount(genCount ?? 0);
 
-        // Sum real token usage from all generations
+        // Sum real token usage from all succeeded generations
         const { data: tokenData } = await backend
           .from('generations')
           .select(
             'prompt_input_tokens, prompt_output_tokens, caption_input_tokens, caption_output_tokens',
           )
-          .neq('s3_key', '');
+          .eq('status', 'succeeded');
 
         if (tokenData) {
           let pTokens = 0;

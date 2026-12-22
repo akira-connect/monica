@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClientFromEnv } from '@aws-amplifygen3/backend-client-js';
-import { advanceGeneration, type GenerationRow } from '@/lib/generation/worker';
+import {
+  advanceGeneration,
+  claimRow,
+  STALE_CLAIM_MS,
+  type GenerationRow,
+} from '@/lib/generation/worker';
 
 const GEN_COLUMNS =
-  'id, task_id, status, owner_id, claimed_at, attempts, created_at, s3_key, image_url';
+  'id, task_id, status, owner_id, claimed_at, attempts, created_at, s3_key, image_url, error';
 
 /**
  * SQS consumer endpoint - processes generation messages from the queue.
@@ -31,7 +36,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { generationId } = body as { generationId: string; userId: string };
+    const { generationId } = body as { generationId: string };
 
     if (!generationId) {
       return NextResponse.json(
@@ -58,27 +63,26 @@ export async function POST(request: NextRequest) {
 
     const row = gen as GenerationRow;
 
-    // Skip if already terminal
-    if (['succeeded', 'failed', 'cancelled', ''].includes(row.status)) {
+    // Skip if already terminal (legacy rows with status='' are also terminal)
+    if (['succeeded', 'failed', 'cancelled'].includes(row.status)) {
       return NextResponse.json({ status: row.status, skipped: true });
     }
+    if (row.status === '' && (row.s3_key || row.image_url)) {
+      return NextResponse.json({ status: 'succeeded', skipped: true });
+    }
 
-    // Claim and process
+    // CAS claim - skip if another worker already claimed it.
     const now = new Date().toISOString();
-    await backend
-      .from('generations')
-      .update({
-        status: 'processing',
-        claimed_at: now,
-        attempts: row.attempts + 1,
-      })
-      .eq('id', generationId);
+    const staleThreshold = new Date(Date.now() - STALE_CLAIM_MS).toISOString();
+    const claimed = await claimRow(backend, generationId, now, staleThreshold);
+    if (!claimed) {
+      return NextResponse.json({ status: row.status, skipped: true });
+    }
 
     const result = await advanceGeneration(backend, {
       ...row,
       status: 'processing',
       claimed_at: now,
-      attempts: row.attempts + 1,
     });
 
     return NextResponse.json(result);

@@ -18,6 +18,7 @@ import {
   ExternalLink,
   FileText,
   Hammer,
+  House,
   GitFork,
   Rocket,
   Shield,
@@ -72,6 +73,11 @@ const TECH_STACK = [
 ] as const;
 
 const LINKS = [
+  {
+    label: 'Home',
+    href: '/',
+    icon: House,
+  },
   {
     label: 'About',
     href: 'https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography',

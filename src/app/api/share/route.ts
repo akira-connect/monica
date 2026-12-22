@@ -56,16 +56,27 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Generate a URL-safe token (22 chars, ~128 bits of entropy)
-    const token = crypto.randomBytes(16).toString('base64url');
+    // Generate a URL-safe token (22 chars, ~128 bits of entropy).
+    // Retry once on the astronomically unlikely unique constraint collision.
+    let token = '';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      token = crypto.randomBytes(16).toString('base64url');
 
-    const { error: updateError } = await backend
-      .from('generations')
-      .update({ share_token: token })
-      .eq('id', generationId)
-      .eq('owner_id', userId);
+      const { error: updateError } = await backend
+        .from('generations')
+        .update({ share_token: token })
+        .eq('id', generationId)
+        .eq('owner_id', userId);
 
-    if (updateError) {
+      if (!updateError) break; // success
+
+      // Check if it's a unique violation (Postgres error code 23505)
+      const pgCode = (updateError as { code?: string }).code;
+      if (pgCode === '23505' && attempt === 0) {
+        console.warn('[/api/share] Token collision, retrying');
+        continue;
+      }
+
       console.error('[/api/share] Update error:', updateError);
       return NextResponse.json(
         { error: 'Failed to create share link' },

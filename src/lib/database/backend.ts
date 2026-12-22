@@ -14,6 +14,11 @@ import {
 
 // ── Server-side client (route handlers, server components) ──
 
+// Module-level singleton. Safe for serverless (Lambda/Edge) where the
+// process is short-lived. In a persistent server (e.g. `next start`),
+// the client may hold stale connections after long idle periods. The
+// Amplify backend client handles reconnection internally, so this is
+// acceptable for all current deployment targets.
 let _serverClient: ReturnType<typeof createClientFromEnv> | null = null;
 
 export function getBackend() {

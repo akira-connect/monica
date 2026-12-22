@@ -13,12 +13,10 @@ export default async function DashboardLayout({
 }) {
   const session = await getServerSession();
 
-  // No session and backend is configured → redirect to /cloud
-  if (
-    !session &&
-    process.env.AMPLIFY_BACKEND_URL &&
-    process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY
-  ) {
+  // No session → redirect to sign-in.
+  // This covers both: (a) backend configured but no session cookie,
+  // and (b) backend not configured (env vars missing = no auth possible).
+  if (!session) {
     redirect('/cloud');
   }
 

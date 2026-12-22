@@ -706,7 +706,7 @@ function ProductionImage({
           )}
         </>
       ) : (
-        /* No image — failed or still pending */
+        /* No image - failed or still pending */
         <div className="flex h-full min-h-[280px] w-full flex-col items-center justify-center gap-3 bg-black/5">
           {isFailed ? (
             <>

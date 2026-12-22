@@ -3,12 +3,13 @@ import { getServerSession } from '@/lib/authentication/auth';
 import { createClientFromEnv } from '@aws-amplifygen3/backend-client-js';
 import {
   advanceGeneration,
+  claimRow,
   STALE_CLAIM_MS,
   type GenerationRow,
 } from '@/lib/generation/worker';
 
 const GEN_COLUMNS =
-  'id, task_id, status, owner_id, claimed_at, attempts, created_at, s3_key, image_url';
+  'id, task_id, status, owner_id, claimed_at, attempts, created_at, s3_key, image_url, error';
 
 /**
  * Poll-and-advance endpoint (advancement path #2).
@@ -56,16 +57,29 @@ export async function GET(request: NextRequest) {
   const row = gen as GenerationRow;
 
   // Already terminal - return immediately
-  if (row.status === 'succeeded' || row.status === '') {
+  if (row.status === 'succeeded') {
     const url = row.s3_key
       ? `/api/image?key=${encodeURIComponent(row.s3_key)}`
       : row.image_url;
     return NextResponse.json({ status: 'succeeded', url });
   }
+  // Legacy rows (pre-migration, status='') - only report succeeded if image exists
+  if (row.status === '') {
+    if (row.s3_key || row.image_url) {
+      const url = row.s3_key
+        ? `/api/image?key=${encodeURIComponent(row.s3_key)}`
+        : row.image_url;
+      return NextResponse.json({ status: 'succeeded', url });
+    }
+    return NextResponse.json({
+      status: 'failed',
+      error: 'Legacy generation with no image data',
+    });
+  }
   if (row.status === 'failed') {
     return NextResponse.json({
       status: 'failed',
-      error: row.image_url || 'Generation failed',
+      error: row.error || 'Generation failed',
     });
   }
   if (row.status === 'cancelled') {
@@ -83,15 +97,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ status: 'pending', progress: undefined });
   }
 
-  // No valid lease - this poll becomes the worker (claim + advance)
+  // No valid lease - this poll becomes the worker (CAS claim + advance)
   const now = new Date().toISOString();
-  await backend
-    .from('generations')
-    .update({
-      status: 'processing',
-      claimed_at: now,
-    })
-    .eq('id', id);
+  const staleThreshold = new Date(Date.now() - STALE_CLAIM_MS).toISOString();
+  const claimed = await claimRow(backend, id, now, staleThreshold);
+  if (!claimed) {
+    // Another worker claimed it between our read and claim - just report pending
+    return NextResponse.json({ status: 'pending', progress: undefined });
+  }
 
   const result = await advanceGeneration(backend, {
     ...row,
