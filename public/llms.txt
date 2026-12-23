@@ -6,12 +6,12 @@ Pick your vibes. Set the mood. Share product photos instantly.
 
 ## Links
 
-- [Live App](https://monica.amplify.app)
+- [Live App](https://monica.babysea.live)
 - [Source Code](https://github.com/akira-connect/monica)
 - [Demo Video](https://youtu.be)
 - [Article](https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography)
-- [Full LLM Context](https://monica.amplify.app/llms-full.txt)
-- [Agent Capabilities](https://monica.amplify.app/agent-capabilities.json)
+- [Full LLM Context](https://monica.babysea.live/llms-full.txt)
+- [Agent Capabilities](https://monica.babysea.live/agent-capabilities.json)
 
 ## What it does
 
@@ -23,6 +23,7 @@ Pick your vibes. Set the mood. Share product photos instantly.
 - Edge-cached image delivery via CloudFront (~20ms repeat loads)
 - Five-path generation reliability: browser poll, tab visibility resume, queue kicker, SQS Lambda, EventBridge cron
 - GDPR compliant: account deletion with S3 cleanup, data export, share token redaction
+- Security hardened: fail-closed quota, per-user rate limiting, timing-safe cron auth, column-scoped anon grants, CSP with strict allowlists, SSRF domain validation
 
 ## Architecture (Seven AWS Services + Runway)
 

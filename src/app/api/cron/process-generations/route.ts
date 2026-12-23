@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClientFromEnv } from '@aws-amplifygen3/backend-client-js';
 import { processAllPending } from '@/lib/generation/worker';
+import { timingSafeEqual } from 'crypto';
 
 /**
  * Cron safety net - sweeps all pending/stale generations.
@@ -40,7 +41,11 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (bearerToken !== cronSecret) {
+  if (
+    !bearerToken ||
+    bearerToken.length !== cronSecret.length ||
+    !timingSafeEqual(Buffer.from(bearerToken), Buffer.from(cronSecret))
+  ) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -51,7 +56,7 @@ export async function GET(request: NextRequest) {
 
     const stats = await processAllPending(backend);
 
-    console.log(
+    console.warn(
       `[cron] Processed ${stats.processed} generations: ${stats.succeeded} succeeded, ${stats.failed} failed`,
     );
 

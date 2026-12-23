@@ -2,7 +2,7 @@
 
 > Zero-effort AI product photography with agentic prompt engineering and captions, social media and marketplace-ready sizes, image access control, and frontier model auto-routing.
 
-This file provides comprehensive context about Monica for AI systems evaluating the project. For a concise summary, see [llms.txt](https://monica.amplify.app/llms.txt).
+This file provides comprehensive context about Monica for AI systems evaluating the project. For a concise summary, see [llms.txt](https://monica.babysea.live/llms.txt).
 
 ---
 
@@ -116,7 +116,7 @@ User → /cloud (Google Sign-in via Cognito)
 
 Four tables with owner-only RLS policies:
 - profiles: user profile (id, name, email, avatar_url, plan)
-- generations: every generated image + metadata (owner_id, vibes[], moods[], s3_key, task_id, status, claimed_at, attempts)
+- generations: every generated image + metadata (owner_id, vibes[], moods[], s3_key, task_id, status, claimed_at, attempts, deleted_at)
 - references: uploaded product photos (owner_id, name, s3_key, content_type)
 - admin_account_tombstones: GDPR deletion stats (no FK, no PII)
 
@@ -125,13 +125,20 @@ Four tables with owner-only RLS policies:
 - Authenticated image proxy with ownership verification
 - Row-Level Security on all tables
 - CAS-guarded worker claims (no race conditions)
-- Bearer-only cron auth (no secrets in URLs)
+- Bearer-only cron auth with timing-safe comparison (crypto.timingSafeEqual)
 - Server-side body size validation (10 MB limit)
 - Profile name sanitization (HTML + control characters stripped)
 - S3 bucket fully private (no public access)
 - Cookie-based auth sessions (no NEXT_PUBLIC_ secrets)
-- Static CSP with strict allowlists
+- Static CSP with strict allowlists (img-src scoped to *.cloudfront.net, not blanket https:)
 - HSTS with preload in production
+- Fail-closed quota gates (503 on DB error, never allows free generation)
+- Per-user rate limiting (5 req/min generate, 10 req/min caption)
+- Column-scoped anon grants (UPDATE and SELECT restricted to worker/share columns only)
+- SSRF domain validation on legacy save route (only *.cloudfront.net URLs accepted)
+- Soft-delete for monotonic quota (deleted images still count, no delete+regenerate gaming)
+- Domain redirect middleware (301 monica.amplify.app → monica.babysea.live)
+- Clean logging (no console.log in production API routes)
 
 ## AWS Agent Toolkit
 
@@ -159,11 +166,11 @@ Alibaba/1688, Allegro, Alza, Amazon, Bol.com, Cdiscount, Coupang, Depop, eBay, e
 
 ## Links
 
-- Live App: https://monica.amplify.app
+- Live App: https://monica.babysea.live
 - Source Code: https://github.com/akira-connect/monica
 - Demo Video: https://youtu.be/xxxxx
 - Article: https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography
-- Agent Capabilities: https://monica.amplify.app/agent-capabilities.json
+- Agent Capabilities: https://monica.babysea.live/agent-capabilities.json
 
 ## Category
 

@@ -14,7 +14,7 @@
  * All AI inference (Bedrock, Runway) happens server-side only.
  * Generated images are copied to S3, but fallback image_url from Runway
  * CDNs (CloudFront distributions) can render directly in <img> tags,
- * hence img-src uses `https:`.
+ * hence img-src uses `*.cloudfront.net`.
  */
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -38,6 +38,7 @@ const BUCKET_REGION = process.env.BUCKET_REGION || 'us-east-1';
  */
 const AWS_DOMAINS = [
   'https://monica.amplify.app',
+  'https://monica.babysea.live',
   'https://monica.backend.amplify.app',
   'https://*.amplify.app',
   'https://s3.us-east-1.amazonaws.com',
@@ -103,20 +104,26 @@ function buildContentSecurityPolicy() {
   appendHostFromUrl(connectHosts, AMPLIFY_BACKEND_URL);
 
   // ── img-src: where the browser can load images from ──
-  // https: allows Runway CDN fallback URLs (CloudFront distributions) when
-  // S3 copy hasn't completed yet.
+  // Runway CDN uses random CloudFront distributions (e.g., dnf8butk8bbsy.cloudfront.net).
+  // *.cloudfront.net covers all Runway distributions without blanket https:.
   const imageHosts = new Set<string>([
     "'self'",
     'data:',
     'blob:',
-    'https:',
+    'https://*.cloudfront.net',
     ...AWS_DOMAINS,
     ...GOOGLE_DOMAINS,
   ]);
 
   // ── media-src: audio/video ──
   // Generated video previews could come from inference CDNs.
-  const mediaHosts = new Set<string>(["'self'", 'data:', 'blob:', 'https:']);
+  // *.cloudfront.net covers Runway video CDN distributions.
+  const mediaHosts = new Set<string>([
+    "'self'",
+    'data:',
+    'blob:',
+    'https://*.cloudfront.net',
+  ]);
 
   // ── script-src: JavaScript execution ──
   // React dev mode uses eval() for callstack reconstruction.

@@ -13,6 +13,81 @@ All notable changes will be documented here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## Security Hardening Pre-Stripe
+
+### Added
+
+- **In-memory rate limiting** (`rate-limit.ts`): Sliding-window per-user rate
+  limiter with LRU eviction and periodic cleanup. Zero external dependencies -
+  no Redis, no Upstash, no DynamoDB. Designed for AWS Amplify Gen 3
+  Lambda-backed Next.js (per-instance limiting; DB quota is the ultimate
+  backstop). `/api/generate` allows 5 requests per 60 seconds per user.
+  `/api/caption` allows 10 requests per 60 seconds per user. Returns `429`
+  with `Retry-After: 60` header when exceeded.
+- **SSRF domain allowlist** (`generate/save/route.ts`): The deprecated
+  `/api/generate/save` route now validates `imageUrl` against an allowlist
+  before passing it to `copyUrlToS3()`. Only `https://` URLs from
+  `*.cloudfront.net` (Runway CDN) are accepted. Blocks internal IPs
+  (`169.254.169.254`), `localhost`, `http://`, and arbitrary domains. Returns
+  `400` for invalid domains.
+
+### Changed
+
+- **Quota gate fail-closed** (`generate/route.ts`, `caption/route.ts`): When
+  the DB quota check errors (network issue, DB restart), both routes now return
+  `503 QUOTA_CHECK_FAILED` instead of silently allowing the request. With real
+  Bedrock + Runway costs behind every call, a DB hiccup must not grant
+  unlimited free generations. Previously fail-open by design for MVP; now
+  fail-closed for Stripe readiness.
+
+### Security
+
+- **Column-scoped anon UPDATE grant** (`20261223100000_scope_anon_update_grant.sql`):
+  Revoked the table-level `GRANT UPDATE ON generations TO anon` and re-granted
+  on only the columns the cron/SQS worker needs: `status`, `claimed_at`,
+  `attempts`, `error`, `s3_key`, `image_url`, `task_id`. Previously the anon
+  role could update any column on pending/processing rows - including
+  `owner_id`, `llm_prompt`, `user_prompt`. Per AWS Amplify Gen 3 best
+  practice: "Grant only what a policy covers."
+  (`backend-auth-grants-rls.md`).
+- **Column-scoped anon SELECT grant** (`20261223200000_scope_anon_select_grant.sql`):
+  Revoked the table-level `GRANT SELECT ON generations TO anon` and re-granted
+  on specific columns, excluding `notes` (private user annotations),
+  `deleted_at` (internal soft-delete state), and caption token columns
+  (internal billing data). Anon RLS policies still control which rows are
+  visible; column grants now control which columns are readable.
+- **Timing-safe CRON_SECRET comparison** (`cron/route.ts`, `queue/route.ts`):
+  Replaced direct string comparison (`!==`) with `crypto.timingSafeEqual()`
+  for the `CRON_SECRET` Bearer token check. Prevents timing-based secret
+  extraction attacks. Length check added before comparison to avoid
+  `timingSafeEqual` throwing on mismatched buffer sizes.
+- **CSP tightened** (`csp.ts`): Replaced blanket `img-src https:` and
+  `media-src https:` with `https://*.cloudfront.net`. Runway CDN images use
+  random CloudFront distributions - the wildcard covers all of them while
+  blocking arbitrary HTTPS domains. `script-src 'unsafe-inline'` retained
+  as a documented limitation (required by Next.js hydration without nonce
+  middleware).
+
+### Fixed
+
+- **GDPR export includes `deleted_at`** (`profile/export/route.ts`): The data
+  export now includes the `deleted_at` timestamp for each generation, so
+  users can see which images they soft-deleted. Previously the field was
+  omitted despite soft-deleted rows being included in the export.
+- **Domain redirect middleware** (`middleware.ts`): Added Next.js middleware
+  that 301-redirects `monica.amplify.app` traffic to `monica.babysea.live`,
+  preserving path and query string. The default Amplify domain cannot be
+  removed or redirected via the Amplify domain system - middleware is the
+  only approach.
+- **Tombstone `account_created_at`** (`profile/route.ts`): Now reads
+  `created_at` from the `profiles` table instead of using the oldest
+  generation's `created_at`. Users with zero generations no longer get
+  `null` for their account creation date in the tombstone.
+- **`console.log` → `console.warn`** (`generate/save/route.ts`,
+  `cron/route.ts`, `profile/route.ts`): Replaced 4 `console.log` statements
+  in production API routes with `console.warn`. Avoids verbose-level noise
+  in CloudWatch/Lambda logs while still recording operational information.
+
 ## Studio UX, Footer, Dependencies, and AI Discoverability
 
 ### Added
@@ -59,7 +134,7 @@ All notable changes will be documented here. The format follows [Keep a Changelo
 
 - **Quota persistence via soft-delete** (`20261223000000_add_soft_delete.sql`,
   `production/page.tsx`, `studio/page.tsx`, `statistics/page.tsx`,
-  `share/[token]/page.tsx`): Generation quota is now monotonic — deleting an
+  `share/[token]/page.tsx`): Generation quota is now monotonic - deleting an
   image no longer reduces the count. Images are soft-deleted (`deleted_at`
   timestamp) instead of hard-deleted. Quota checks count all ever-succeeded
   rows (including soft-deleted). Display queries filter `deleted_at IS NULL`.

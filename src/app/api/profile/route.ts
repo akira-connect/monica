@@ -189,6 +189,13 @@ export async function DELETE() {
         .select('id, s3_key')
         .eq('owner_id', userId);
 
+      // Fetch profile created_at for the tombstone (not from generations)
+      const { data: profileRow } = await backend
+        .from('profiles')
+        .select('created_at')
+        .eq('id', userId)
+        .single();
+
       const items = (generations ?? []) as {
         s3_key: string;
         platform: string;
@@ -243,8 +250,7 @@ export async function DELETE() {
         by_vibe: vibeBreakdown,
         by_mood: moodBreakdown,
         by_purpose: purposeBreakdown,
-        account_created_at:
-          items.length > 0 ? items[items.length - 1].created_at : null,
+        account_created_at: profileRow?.created_at ?? null,
       };
 
       await backend.from('admin_account_tombstones').insert({
@@ -300,7 +306,7 @@ export async function DELETE() {
         await Promise.allSettled(batch.map((key) => deleteFromS3(key)));
       }
 
-      console.log(
+      console.warn(
         `[/api/profile] Deleted ${s3KeysToDelete.length} S3 objects for user ${userId}`,
       );
     } catch (s3Err) {

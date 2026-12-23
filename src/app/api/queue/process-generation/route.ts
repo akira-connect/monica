@@ -6,6 +6,7 @@ import {
   STALE_CLAIM_MS,
   type GenerationRow,
 } from '@/lib/generation/worker';
+import { timingSafeEqual } from 'crypto';
 
 const GEN_COLUMNS =
   'id, task_id, status, owner_id, claimed_at, attempts, created_at, s3_key, image_url, error';
@@ -30,7 +31,12 @@ export async function POST(request: NextRequest) {
   const bearerToken = authHeader?.replace('Bearer ', '');
   const cronSecret = process.env.CRON_SECRET;
 
-  if (!cronSecret || bearerToken !== cronSecret) {
+  if (
+    !cronSecret ||
+    !bearerToken ||
+    bearerToken.length !== cronSecret.length ||
+    !timingSafeEqual(Buffer.from(bearerToken), Buffer.from(cronSecret))
+  ) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

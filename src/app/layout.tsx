@@ -11,7 +11,7 @@ const description =
 const socialImageUrl = 'https://cdn.babysea.live/assets/oss/monica-card.png';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://monica.amplify.app'),
+  metadataBase: new URL('https://monica.babysea.live'),
   applicationName: title,
   title: {
     default: `${title}: Zero-Effort AI Product Photography`,
@@ -86,13 +86,13 @@ export default function RootLayout({
         <link
           rel="alternate"
           type="text/plain"
-          href="https://monica.amplify.app/llms.txt"
+          href="https://monica.babysea.live/llms.txt"
           title="LLM Context"
         />
         <link
           rel="alternate"
           type="application/json"
-          href="https://monica.amplify.app/agent-capabilities.json"
+          href="https://monica.babysea.live/agent-capabilities.json"
           title="Agent Capabilities"
         />
         <script
@@ -103,7 +103,7 @@ export default function RootLayout({
               '@type': 'SoftwareApplication',
               name: 'Monica',
               description,
-              url: 'https://monica.amplify.app',
+              url: 'https://monica.babysea.live',
               applicationCategory: 'PhotographyApplication',
               operatingSystem: 'Web',
               offers: {

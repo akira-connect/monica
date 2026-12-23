@@ -29,7 +29,7 @@ export async function GET() {
       backend
         .from('generations')
         .select(
-          'id, user_prompt, vibes, moods, purpose, platform, format, ratio, width, height, variation_mode, variation_index, llm_prompt, model, image_url, s3_key, favorite, notes, share_token, click_count, has_reference, task_id, status, error, prompt_input_tokens, prompt_output_tokens, caption_input_tokens, caption_output_tokens, created_at',
+          'id, user_prompt, vibes, moods, purpose, platform, format, ratio, width, height, variation_mode, variation_index, llm_prompt, model, image_url, s3_key, favorite, notes, share_token, click_count, has_reference, task_id, status, error, prompt_input_tokens, prompt_output_tokens, caption_input_tokens, caption_output_tokens, deleted_at, created_at',
         )
         .order('created_at', { ascending: false }),
       backend
@@ -84,6 +84,7 @@ export async function GET() {
         prompt_output_tokens: g.prompt_output_tokens,
         caption_input_tokens: g.caption_input_tokens,
         caption_output_tokens: g.caption_output_tokens,
+        deleted_at: g.deleted_at,
         created_at: g.created_at,
       })),
       references: references.map((r: Record<string, unknown>) => ({

@@ -3,6 +3,7 @@ import { getServerSession } from '@/lib/authentication/auth';
 import { buildCaption } from '@/lib/prompt-engineering/caption-builder';
 import { createClientFromEnv } from '@aws-amplifygen3/backend-client-js';
 import { QUOTA } from '@/lib/credits/quota';
+import { captionLimiter } from '@/lib/security/rate-limit';
 
 /**
  * POST /api/caption
@@ -17,6 +18,17 @@ export async function POST(request: NextRequest) {
     const session = await getServerSession();
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Rate limit: prevent burst abuse (10 req/min per user)
+    if (!captionLimiter.check(session.user.id)) {
+      return NextResponse.json(
+        {
+          error: 'Too many requests. Please wait a moment.',
+          code: 'RATE_LIMITED',
+        },
+        { status: 429, headers: { 'Retry-After': '60' } },
+      );
     }
 
     // Quota gate: block captions when generation limit is reached
@@ -40,8 +52,17 @@ export async function POST(request: NextRequest) {
           );
         }
       } catch (err) {
-        // Quota check failed - allow caption (fail open)
-        console.warn('[/api/caption] Quota check failed, allowing:', err);
+        // Quota check failed - deny caption (fail closed).
+        // With real cost behind each call (Bedrock), a DB hiccup
+        // must not grant unlimited free captions.
+        console.error('[/api/caption] Quota check failed, blocking:', err);
+        return NextResponse.json(
+          {
+            error: 'Unable to verify quota. Please try again in a moment.',
+            code: 'QUOTA_CHECK_FAILED',
+          },
+          { status: 503 },
+        );
       }
     }
 

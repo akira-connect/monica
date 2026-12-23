@@ -7,6 +7,7 @@ import { createImageTask } from '@/lib/generative-media/runway';
 import { getServerSession } from '@/lib/authentication/auth';
 import { createClientFromEnv } from '@aws-amplifygen3/backend-client-js';
 import { QUOTA } from '@/lib/credits/quota';
+import { generateLimiter } from '@/lib/security/rate-limit';
 import { enqueueGeneration } from '@/lib/queue/sqs';
 
 export const maxDuration = 60;
@@ -32,6 +33,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Rate limit: prevent burst abuse (5 req/min per user)
+    if (!generateLimiter.check(session.user.id)) {
+      return NextResponse.json(
+        {
+          error:
+            'Too many requests. Please wait a moment before generating again.',
+          code: 'RATE_LIMITED',
+        },
+        { status: 429, headers: { 'Retry-After': '60' } },
+      );
+    }
+
     // Quota gate: count generations with status='succeeded'
     const accessToken = session.access_token;
     if (accessToken) {
@@ -53,8 +66,17 @@ export async function POST(request: NextRequest) {
           );
         }
       } catch (err) {
-        // Quota check failed - allow generation (fail open)
-        console.warn('[/api/generate] Quota check failed, allowing:', err);
+        // Quota check failed - deny generation (fail closed).
+        // With real cost behind each call (Bedrock + Runway), a DB hiccup
+        // must not grant unlimited free generations.
+        console.error('[/api/generate] Quota check failed, blocking:', err);
+        return NextResponse.json(
+          {
+            error: 'Unable to verify quota. Please try again in a moment.',
+            code: 'QUOTA_CHECK_FAILED',
+          },
+          { status: 503 },
+        );
       }
     }
 

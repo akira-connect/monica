@@ -14,7 +14,7 @@ identifiers:
     value: 'https://github.com/akira-connect/monica'
     description: Repository
   - type: url
-    value: 'https://monica.amplify.app'
+    value: 'https://monica.babysea.live'
     description: Website
   - type: url
     value: 'https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography'

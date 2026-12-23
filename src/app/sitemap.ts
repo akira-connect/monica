@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
 
-const BASE_URL = 'https://monica.amplify.app';
+const BASE_URL = 'https://monica.babysea.live';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [

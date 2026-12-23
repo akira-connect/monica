@@ -4,6 +4,32 @@ import { getServerSession } from '@/lib/authentication/auth';
 import { createClientFromEnv } from '@aws-amplifygen3/backend-client-js';
 
 /**
+ * Allowed domains for image URLs passed to copyUrlToS3.
+ * Only Runway CDN domains are accepted - prevents SSRF to internal
+ * services (AWS IMDS 169.254.169.254, localhost, etc.).
+ */
+const ALLOWED_IMAGE_DOMAINS = new Set([
+  'lh3.googleusercontent.com',
+  // Runway Gen-4 CDN domains
+  'dnf8butk8bbsy.cloudfront.net',
+  'd2jj0pxtsv6ckb.cloudfront.net',
+  'd12swbtw719y4s.cloudfront.net',
+]);
+
+function isAllowedImageUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return false;
+    // Exact domain match, or any *.cloudfront.net (Runway uses multiple)
+    if (ALLOWED_IMAGE_DOMAINS.has(parsed.hostname)) return true;
+    if (parsed.hostname.endsWith('.cloudfront.net')) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * @deprecated Use /api/generate/poll?id=<generation_uuid> instead.
  *
  * Legacy Phase 3: Save a generated image to DB + S3.
@@ -60,13 +86,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing imageUrl' }, { status: 400 });
     }
 
+    // SSRF prevention: only accept Runway CDN URLs for server-side fetch
+    if (!isAllowedImageUrl(imageUrl)) {
+      return NextResponse.json(
+        { error: 'Invalid image URL domain' },
+        { status: 400 },
+      );
+    }
+
     // No auth - return the Runway CDN URL as-is (anonymous/self-hosted mode)
     if (!userId || !accessToken) {
-      console.log('[/api/generate/save] No session - skipping DB+S3 save');
+      console.warn('[/api/generate/save] No session - skipping DB+S3 save');
       return NextResponse.json({ url: imageUrl });
     }
 
-    console.log('[/api/generate/save] Saving for user:', userId);
+    console.warn('[/api/generate/save] Saving for user:', userId);
 
     // Create a client that carries the user's JWT so it runs as `authenticated`
     // (the shared getBackend() singleton runs as `anon` and can't write to RLS tables)

@@ -91,6 +91,8 @@ Configured in `.mcp.json`:
 | `src/lib/storage/`                       | S3 upload, download, copy, presigned URL helpers (`aws-s3.ts`, `download.ts`)                     |
 | `src/lib/queue/sqs.ts`                   | SQS FIFO dispatch helpers (optional, best-effort)                                                 |
 | `src/lib/security/csp.ts`                | CSP and security header configuration (see Content Security Policy section)                       |
+| `src/lib/security/rate-limit.ts`         | In-memory sliding-window per-user rate limiter for credit-burning routes                          |
+| `src/middleware.ts`                      | Domain redirect: 301 `monica.amplify.app` → `monica.babysea.live`                                 |
 | `src/lib/authentication/auth.ts`         | Amplify Gen 3 session and auth utilities                                                          |
 | `src/lib/database/backend.ts`            | Amplify Managed Postgres client and query helpers                                                 |
 | `src/lib/credits/quota.ts`               | Free-tier generation quota enforcement (20 images)                                                |
@@ -119,8 +121,10 @@ Configured in `.mcp.json`:
 - Free tier allows 20 successful image generations per user. Both `/api/generate` and `/api/caption` check the count before allowing new operations.
 - Return `429` when quota is exceeded. The Studio Generate button is disabled client-side when the quota is reached.
 - The share modal caption section shows a quota message instead of calling Bedrock when exceeded.
-- Fail-open on DB errors to avoid blocking legitimate users.
+- Fail-closed on DB errors - returns `503 QUOTA_CHECK_FAILED` instead of allowing the request. With real Bedrock + Runway costs, a DB hiccup must not grant unlimited free generations.
+- Per-user rate limiting protects credit-burning routes: `/api/generate` (5 req/min) and `/api/caption` (10 req/min). Rate limiter is in `src/lib/security/rate-limit.ts`.
 - Quota logic lives in `src/lib/credits/quota.ts`. Do not duplicate counting logic elsewhere.
+- Quota counting is lifetime-monotonic: soft-deleted generations (`deleted_at IS NOT NULL`) still count toward the quota. Display queries filter `deleted_at IS NULL`; quota gates do not.
 
 ## Auth, Database, and Sharing
 
@@ -137,23 +141,26 @@ Configured in `.mcp.json`:
 
 Four tables in `public` schema, all with owner-only RLS:
 
-| Table                      | Purpose                                       | Key columns                                                                                          |
-| -------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `profiles`                 | User profile (upserted at sign-in)            | id, name, email, avatar_url, plan                                                                    |
-| `generations`              | Every generated image + metadata              | owner_id, vibes[], moods[], purpose, platform, format, s3_key, task_id, status, claimed_at, attempts |
-| `references`               | Uploaded product photos                       | owner_id, name, s3_key, content_type, size_bytes                                                     |
-| `admin_account_tombstones` | GDPR-compliant deletion stats (no FK, no PII) | user_id (dead ref), deleted_at, stats (JSONB)                                                        |
+| Table                      | Purpose                                       | Key columns                                                                                                      |
+| -------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `profiles`                 | User profile (upserted at sign-in)            | id, name, email, avatar_url, plan                                                                                |
+| `generations`              | Every generated image + metadata              | owner_id, vibes[], moods[], purpose, platform, format, s3_key, task_id, status, claimed_at, attempts, deleted_at |
+| `references`               | Uploaded product photos                       | owner_id, name, s3_key, content_type, size_bytes                                                                 |
+| `admin_account_tombstones` | GDPR-compliant deletion stats (no FK, no PII) | user_id (dead ref), deleted_at, stats (JSONB)                                                                    |
 
 Migrations in `migrations/` (applied automatically on deploy):
 
-| File                                       | Description                                                  |
-| ------------------------------------------ | ------------------------------------------------------------ |
-| `20261218000000_consolidated_schema.sql`   | Base schema (all four tables)                                |
-| `20261218000001_add_has_reference.sql`     | Add has_reference column                                     |
-| `20261218000002_add_token_columns.sql`     | Add share token columns                                      |
-| `20261219000000_add_task_tracking.sql`     | Add task_id, claimed_at, attempts                            |
-| `20261219000001_fix_anon_share_access.sql` | Fix anonymous share RLS                                      |
-| `20261220000000_fix_cron_rls_access.sql`   | Grant anon SELECT+UPDATE on pending/processing rows for cron |
+| File                                         | Description                                                  |
+| -------------------------------------------- | ------------------------------------------------------------ |
+| `20261218000000_consolidated_schema.sql`     | Base schema (all four tables)                                |
+| `20261218000001_add_has_reference.sql`       | Add has_reference column                                     |
+| `20261218000002_add_token_columns.sql`       | Add share token columns                                      |
+| `20261219000000_add_task_tracking.sql`       | Add task_id, claimed_at, attempts                            |
+| `20261219000001_fix_anon_share_access.sql`   | Fix anonymous share RLS                                      |
+| `20261220000000_fix_cron_rls_access.sql`     | Grant anon SELECT+UPDATE on pending/processing rows for cron |
+| `20261223000000_add_soft_delete.sql`         | Add `deleted_at` column for monotonic quota counting         |
+| `20261223100000_scope_anon_update_grant.sql` | Scope anon UPDATE to cron worker columns only                |
+| `20261223200000_scope_anon_select_grant.sql` | Scope anon SELECT to exclude private columns                 |
 
 ## Storage and Provider Safety
 
@@ -173,26 +180,26 @@ The CSP is in `src/lib/security/csp.ts`, applied as static headers via `next.con
 
 ### Architecture
 
-- **Static CSP via `next.config.ts` headers**. No middleware, no nonces. The CSP applies to HTML page responses only. API routes under `/api/*` receive `Cache-Control: no-store` except `/api/image`, which sets its own cache-friendly headers for CloudFront edge caching (`public, max-age=3600, s-maxage=86400, immutable`).
+- **Static CSP via `next.config.ts` headers**. No nonces. The CSP applies to HTML page responses only. API routes under `/api/*` receive `Cache-Control: no-store` except `/api/image`, which sets its own cache-friendly headers for CloudFront edge caching (`public, max-age=3600, s-maxage=86400, immutable`). Note: `src/middleware.ts` exists for domain redirect only (not CSP nonces).
 - **All AI inference is server-side only**. Bedrock and Runway calls happen in route handlers. Their domains are **not** in CSP and must never be added to `connect-src`.
 - **Browser-side connections** are limited to: `'self'`, Amplify backend (`AMPLIFY_BACKEND_URL`), S3 presigned URLs (`BUCKET_NAME`-derived domains), Google OAuth (`accounts.google.com`), and `blob:` URLs.
 
 ### Directive Decisions
 
-| Directive         | Key sources                                                       | Why                                                                                                                                                                                                |
-| ----------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `connect-src`     | `'self'`, `blob:`, AWS_DOMAINS, AMPLIFY_BACKEND_URL               | `blob:` required for Studio's `blobToDataUrl()` - converts uploaded image to base64 via `fetch(blob:...)` before sending to `/api/generate`. Without it, image-to-image generation silently fails. |
-| `img-src`         | `'self'`, `data:`, `blob:`, `https:`, AWS_DOMAINS, GOOGLE_DOMAINS | `https:` allows Runway CDN fallback URLs (random CloudFront distributions) when S3 copy hasn't completed.                                                                                          |
-| `media-src`       | `'self'`, `data:`, `blob:`, `https:`                              | Future-proofs for video generation previews from inference provider CDNs.                                                                                                                          |
-| `script-src`      | `'self'`, `'unsafe-inline'`, + `'unsafe-eval'` in dev             | No external scripts loaded. `unsafe-eval` is dev-only for React's callstack reconstruction.                                                                                                        |
-| `frame-ancestors` | `'none'`                                                          | App must not be embedded. Also enforced by `X-Frame-Options: DENY`.                                                                                                                                |
+| Directive         | Key sources                                                                         | Why                                                                                                                                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `connect-src`     | `'self'`, `blob:`, AWS_DOMAINS, AMPLIFY_BACKEND_URL                                 | `blob:` required for Studio's `blobToDataUrl()` - converts uploaded image to base64 via `fetch(blob:...)` before sending to `/api/generate`. Without it, image-to-image generation silently fails. |
+| `img-src`         | `'self'`, `data:`, `blob:`, `https://*.cloudfront.net`, AWS_DOMAINS, GOOGLE_DOMAINS | `*.cloudfront.net` allows Runway CDN fallback URLs (random CloudFront distributions) when S3 copy hasn't completed. Blocks arbitrary HTTPS domains.                                                |
+| `media-src`       | `'self'`, `data:`, `blob:`, `https://*.cloudfront.net`                              | Runway video CDN distributions. Blocks arbitrary HTTPS domains.                                                                                                                                    |
+| `script-src`      | `'self'`, `'unsafe-inline'`, + `'unsafe-eval'` in dev                               | No external scripts loaded. `unsafe-inline` is a documented limitation required by Next.js hydration without nonce middleware. `unsafe-eval` is dev-only for React's callstack reconstruction.     |
+| `frame-ancestors` | `'none'`                                                                            | App must not be embedded. Also enforced by `X-Frame-Options: DENY`.                                                                                                                                |
 
 ### Rules for CSP Changes
 
 - **Never add inference provider domains to `connect-src`**. Bedrock and Runway are server-side only. If a new feature needs browser-to-provider calls, route through a server-side API proxy.
 - **S3 bucket domains are dynamic**. Derived from `BUCKET_NAME` and `BUCKET_REGION` env vars at build time. Do not hardcode bucket names - different deployments use different buckets.
 - **Adding a new browser-side external service** requires updating CSP. Trace the fetch/image/script/frame path and add only the needed directive. Test by checking the browser console for CSP violation errors.
-- **`img-src` uses `https:` deliberately**. Runway output images can come from any CloudFront distribution. Enumerating them is not feasible. Do not replace `https:` with an explicit domain list.
+- **`img-src` uses `https://*.cloudfront.net`**. Runway output images come from random CloudFront distributions. The wildcard covers all of them while blocking arbitrary HTTPS domains. Do not replace with an explicit domain list (distributions change) or blanket `https:` (too broad).
 - **Test CSP after any change to `csp.ts`**. Run the app locally (`pnpm dev`), open the browser console, and exercise: (1) text-to-image generation, (2) image-to-image generation with file upload, (3) profile photo upload, (4) reference image upload, (5) production page image display, (6) share modal image download. Any CSP violation appears as `Refused to ...` in the console.
 
 ## Deployment and Verification

@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   // Build absolute URL for OG images - social crawlers require full URLs
   const headersList = await headers();
-  const host = headersList.get('host') || 'monica.amplify.app';
+  const host = headersList.get('host') || 'monica.babysea.live';
   const proto = headersList.get('x-forwarded-proto') || 'https';
   const baseUrl = `${proto}://${host}`;
   const imageUrl = `${baseUrl}/api/image/${gen.id}`;
