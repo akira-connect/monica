@@ -55,6 +55,13 @@ All notable changes will be documented here. The format follows [Keep a Changelo
   Aligned description with README canonical text.
 - **manifest.json**: Updated description to match README canonical text.
 
+### Fixed
+
+- **Reference image persistence** (`studio/page.tsx`): Uploaded images are now
+  converted to data URLs immediately on upload (file picker) and on selection
+  (references picker). Previously, blob URLs were lost on page refresh and S3
+  presigned URLs expired. Both paths now persist reliably in sessionStorage.
+
 ## Login Page Redesign and Terms of Service
 
 ### Added

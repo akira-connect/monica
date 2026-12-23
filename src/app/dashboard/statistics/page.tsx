@@ -77,6 +77,7 @@ export default function StatisticsPage() {
         .select(
           'platform, format, ratio, width, height, vibes, moods, purpose, model, favorite, share_token, click_count, has_reference, s3_key, image_url, created_at',
         )
+        .is('deleted_at', null)
         .order('created_at', { ascending: false });
 
       const items = (generations ?? []) as {

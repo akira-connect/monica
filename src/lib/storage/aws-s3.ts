@@ -13,6 +13,7 @@ import {
   S3Client,
   PutObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   DeleteObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -123,6 +124,22 @@ export async function getFromS3(key: string) {
     }),
   );
   return res;
+}
+
+// ── Exists ───────────────────────────────────────────────
+
+export async function objectExists(key: string): Promise<boolean> {
+  try {
+    await getS3().send(
+      new HeadObjectCommand({
+        Bucket: getBucket(),
+        Key: key,
+      }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ── Delete ───────────────────────────────────────────────

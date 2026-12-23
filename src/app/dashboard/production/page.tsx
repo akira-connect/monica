@@ -135,6 +135,7 @@ export default function ProductionPage() {
       const { data } = await backend
         .from('generations')
         .select('*')
+        .is('deleted_at', null)
         .order('created_at', { ascending: false });
       if (data) {
         // Group by batch (same created_at minute), sort within batch
@@ -188,7 +189,10 @@ export default function ProductionPage() {
     setItems((prev) => prev.filter((item) => item.id !== id));
     const backend = getBrowserBackend();
     if (backend) {
-      await backend.from('generations').delete().eq('id', id);
+      await backend
+        .from('generations')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('id', id);
     }
   };
 
@@ -726,13 +730,15 @@ function ProductionImage({
               </span>
             </>
           )}
-          <button
-            onClick={onDelete}
-            className="flex items-center gap-1 border border-v-red/30 bg-v-red/10 px-3 py-1 text-[11px] font-medium text-v-red transition-all hover:bg-v-red/20"
-          >
-            <Trash2 size={11} />
-            Delete
-          </button>
+          {isFailed && (
+            <button
+              onClick={onDelete}
+              className="flex items-center gap-1 border border-v-red/30 bg-v-red/10 px-3 py-1 text-[11px] font-medium text-v-red transition-all hover:bg-v-red/20"
+            >
+              <Trash2 size={11} />
+              Delete
+            </button>
+          )}
         </div>
       )}
       <span className="absolute left-1.5 top-1.5 flex h-7 items-center justify-center bg-black/50 px-2 text-[12px] font-medium text-white">

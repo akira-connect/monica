@@ -109,7 +109,29 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // References and profile photos: presigned URL redirect
+    // References: stream directly from S3 (no redirect, avoids CORS issues)
+    if (key.startsWith('input/')) {
+      const s3Res = await getFromS3(key);
+      const body = s3Res.Body;
+
+      if (!body) {
+        return NextResponse.json(
+          { error: 'Image not found' },
+          { status: 404, headers: { 'Cache-Control': 'no-store' } },
+        );
+      }
+
+      return new NextResponse(body.transformToWebStream(), {
+        status: 200,
+        headers: {
+          'Content-Type': s3Res.ContentType || 'image/png',
+          'Content-Length': String(s3Res.ContentLength || ''),
+          'Cache-Control': 'private, max-age=3600',
+        },
+      });
+    }
+
+    // Profile photos: presigned URL redirect
     const url = await getDownloadUrl(key, 3600);
     return NextResponse.redirect(url);
   } catch {

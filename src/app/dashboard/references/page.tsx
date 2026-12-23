@@ -395,13 +395,34 @@ function ReferenceCard({
   onDownload: () => void;
 }) {
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const hasUrl = !!ref_.downloadUrl;
+  const isBroken = !hasUrl || loadError;
 
   return (
     <div className="group relative flex flex-col border border-border bg-card transition-colors hover:border-border-light">
       {/* Thumbnail */}
       <div className="relative aspect-square overflow-hidden bg-black/5">
-        {hasUrl ? (
+        {isBroken ? (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2">
+            <ImageIcon size={28} className="text-muted-foreground" />
+            <span className="text-[10px] text-muted-foreground">
+              Image unavailable
+            </span>
+            <button
+              onClick={onDelete}
+              disabled={deletingId === ref_.id}
+              className="flex items-center gap-1 border border-v-red/30 bg-v-red/10 px-3 py-1 text-[11px] font-medium text-v-red transition-all hover:bg-v-red/20"
+            >
+              {deletingId === ref_.id ? (
+                <Loader2 size={11} className="animate-spin" />
+              ) : (
+                <Trash2 size={11} />
+              )}
+              Delete
+            </button>
+          </div>
+        ) : (
           <ImageWithLoader
             src={ref_.downloadUrl}
             alt={ref_.name}
@@ -409,36 +430,29 @@ function ReferenceCard({
             loading="lazy"
             loadingLabel="Loading…"
             onLoaded={() => setLoaded(true)}
+            onError={() => setLoadError(true)}
           />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center">
-            <ImageIcon size={28} className="text-muted-foreground" />
-          </div>
         )}
 
         {/* Hover overlay - only when image is loaded */}
-        {(loaded || !hasUrl) && (
+        {loaded && (
           <div className="absolute inset-0 flex items-end justify-end gap-1.5 bg-black/0 p-2 opacity-0 transition-all group-hover:bg-black/30 group-hover:opacity-100">
-            {loaded && (
-              <>
-                <a
-                  href={ref_.downloadUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex h-7 w-7 items-center justify-center bg-black/60 text-white transition-colors hover:bg-black/80"
-                  aria-label="Open in new tab"
-                >
-                  <ExternalLink size={12} />
-                </a>
-                <button
-                  onClick={onDownload}
-                  className="flex h-7 w-7 items-center justify-center bg-black/60 text-white transition-colors hover:bg-black/80"
-                  aria-label="Download"
-                >
-                  <Download size={12} />
-                </button>
-              </>
-            )}
+            <a
+              href={ref_.downloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-7 w-7 items-center justify-center bg-black/60 text-white transition-colors hover:bg-black/80"
+              aria-label="Open in new tab"
+            >
+              <ExternalLink size={12} />
+            </a>
+            <button
+              onClick={onDownload}
+              className="flex h-7 w-7 items-center justify-center bg-black/60 text-white transition-colors hover:bg-black/80"
+              aria-label="Download"
+            >
+              <Download size={12} />
+            </button>
             <button
               onClick={onDelete}
               disabled={deletingId === ref_.id}

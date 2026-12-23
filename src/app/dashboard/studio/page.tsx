@@ -94,9 +94,10 @@ export default function StudioPage() {
   );
   const [refPickerOpen, setRefPickerOpen] = useState(false);
   const [refItems, setRefItems] = useState<
-    { id: string; name: string; downloadUrl: string }[]
+    { id: string; name: string; s3_key: string; downloadUrl: string }[]
   >([]);
   const [refLoading, setRefLoading] = useState(false);
+  const [refImageLoading, setRefImageLoading] = useState(false);
   const [variations, setVariations] = useState<number>(saved?.variations ?? 1);
   const [variationMode, setVariationMode] = useState<'product' | 'explore'>(
     saved?.variationMode ?? 'product',
@@ -122,40 +123,8 @@ export default function StudioPage() {
   // ── Persist form state to sessionStorage ──
   useEffect(() => {
     try {
-      // For reference images: convert blob URLs to data URLs for persistence,
-      // keep S3/data URLs as-is. Skip if null (user removed it).
-      const refToSave: string | null = uploadedImage;
-      if (uploadedImage?.startsWith('blob:')) {
-        // Convert asynchronously - the next render will pick it up
-        fetch(uploadedImage)
-          .then((r) => r.blob())
-          .then((blob) => {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-              try {
-                const data = {
-                  prompt,
-                  promptOpen,
-                  uploadOpen,
-                  vibes: selectedVibes,
-                  moods: selectedMoods,
-                  purpose: selectedPurpose,
-                  template: selectedTemplate,
-                  refImage: reader.result as string,
-                  variations,
-                  variationMode,
-                };
-                sessionStorage.setItem('monica:studio', JSON.stringify(data));
-              } catch {
-                // storage full - non-critical
-              }
-            };
-            reader.readAsDataURL(blob);
-          })
-          .catch(() => {});
-        return; // async path handles saving
-      }
-
+      // Reference images are stored as data URLs (converted on upload)
+      // or S3 presigned URLs (from references picker). Both are persistable.
       const data = {
         prompt,
         promptOpen,
@@ -164,7 +133,7 @@ export default function StudioPage() {
         moods: selectedMoods,
         purpose: selectedPurpose,
         template: selectedTemplate,
-        refImage: refToSave,
+        refImage: uploadedImage,
         variations,
         variationMode,
       };
@@ -359,6 +328,7 @@ export default function StudioPage() {
         .from('generations')
         .select('created_at')
         .eq('status', 'succeeded')
+        .is('deleted_at', null)
         .order('created_at', { ascending: false })
         .limit(1);
 
@@ -367,6 +337,7 @@ export default function StudioPage() {
         .from('generations')
         .select('created_at')
         .eq('status', '')
+        .is('deleted_at', null)
         .order('created_at', { ascending: false })
         .limit(1);
 
@@ -389,6 +360,7 @@ export default function StudioPage() {
         .gte('created_at', `${batchMinute}:00`)
         .lte('created_at', `${batchMinute}:59.999999`)
         .in('status', ['succeeded', '']) // succeeded + legacy rows
+        .is('deleted_at', null)
         .order('created_at', { ascending: true });
       if (data?.length) {
         const urls = data.map((g: { s3_key: string; image_url: string }) =>
@@ -499,7 +471,7 @@ export default function StudioPage() {
   const selectedTemplateData = TEMPLATES.find((t) => t.id === selectedTemplate);
 
   // Save uploaded image to References (S3 + DB) in background
-  const saveToReferences = async (file: File) => {
+  const _saveToReferences = async (file: File) => {
     try {
       const res = await fetch('/api/references', {
         method: 'POST',
@@ -533,10 +505,10 @@ export default function StudioPage() {
       const res = await fetch('/api/references');
       if (res.ok) {
         const data = await res.json();
-        // Only show references with formats both models support
+        // Only show references with supported formats and valid download URLs
         const supported = (data.items || []).filter(
-          (r: { content_type: string }) =>
-            STUDIO_SUPPORTED_TYPES.includes(r.content_type),
+          (r: { content_type: string; downloadUrl: string }) =>
+            STUDIO_SUPPORTED_TYPES.includes(r.content_type) && !!r.downloadUrl,
         );
         setRefItems(supported);
       }
@@ -574,10 +546,16 @@ export default function StudioPage() {
     setFavorites([]);
 
     try {
-      // Convert uploaded image blob URL to base64 data URI for the API
+      // The uploaded image is already a data URL (converted on upload) or
+      // an S3 presigned URL (from references picker). For S3 URLs, convert
+      // to data URL so the server can forward it to Runway.
       let imageDataUrl: string | undefined;
       if (uploadedImage) {
-        imageDataUrl = await blobToDataUrl(uploadedImage);
+        if (uploadedImage.startsWith('data:')) {
+          imageDataUrl = uploadedImage;
+        } else {
+          imageDataUrl = await blobToDataUrl(uploadedImage);
+        }
       }
 
       // Phase 1: Build prompts + kick off Runway tasks + persist to DB
@@ -734,7 +712,9 @@ export default function StudioPage() {
                   <img
                     src={uploadedImage}
                     alt="Uploaded"
-                    className="max-h-40 w-full object-contain"
+                    className="pointer-events-none max-h-40 w-full select-none object-contain"
+                    draggable={false}
+                    onContextMenu={(e) => e.preventDefault()}
                   />
                   <button
                     onClick={() => {
@@ -745,6 +725,13 @@ export default function StudioPage() {
                   >
                     <X size={12} />
                   </button>
+                </div>
+              ) : refImageLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 size={16} className="animate-spin text-primary" />
+                  <span className="ml-2 text-xs text-muted-foreground">
+                    Loading image…
+                  </span>
                 </div>
               ) : refPickerOpen ? (
                 /* Reference picker grid */
@@ -778,8 +765,27 @@ export default function StudioPage() {
                         <button
                           key={ref.id}
                           onClick={() => {
-                            setUploadedImage(ref.downloadUrl);
+                            // Fetch via same-origin /api/image proxy to avoid
+                            // CORS issues with S3 presigned URLs, then convert
+                            // to data URL for sessionStorage persistence.
+                            setRefImageLoading(true);
                             setRefPickerOpen(false);
+                            const proxyUrl = `/api/image?key=${encodeURIComponent(ref.s3_key)}`;
+                            fetch(proxyUrl)
+                              .then((r) => r.blob())
+                              .then((blob) => {
+                                const reader = new FileReader();
+                                reader.onloadend = () => {
+                                  setUploadedImage(reader.result as string);
+                                  setRefImageLoading(false);
+                                };
+                                reader.readAsDataURL(blob);
+                              })
+                              .catch(() => {
+                                // Fallback to presigned URL if proxy fails
+                                setUploadedImage(ref.downloadUrl);
+                                setRefImageLoading(false);
+                              });
                           }}
                           className="group relative aspect-square overflow-hidden border border-border transition-colors hover:border-primary"
                         >
@@ -821,8 +827,12 @@ export default function StudioPage() {
                             setError('Image must be under 5MB for generation');
                             return;
                           }
-                          setUploadedImage(URL.createObjectURL(file));
-                          saveToReferences(file);
+                          // Convert to data URL immediately so it persists in sessionStorage
+                          const reader = new FileReader();
+                          reader.onloadend = () => {
+                            setUploadedImage(reader.result as string);
+                          };
+                          reader.readAsDataURL(file);
                         }
                       }}
                     />

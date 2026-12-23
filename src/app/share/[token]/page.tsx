@@ -16,6 +16,7 @@ async function getGeneration(token: string) {
     .from('generations')
     .select(SHARE_COLUMNS)
     .eq('share_token', token)
+    .is('deleted_at', null)
     .single();
   return data;
 }

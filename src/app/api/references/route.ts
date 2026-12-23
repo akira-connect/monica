@@ -4,6 +4,7 @@ import {
   inputKey,
   getUploadUrl,
   getDownloadUrl,
+  objectExists,
   deleteFromS3,
 } from '@/lib/storage/aws-s3';
 import { createClientFromEnv } from '@aws-amplifygen3/backend-client-js';
@@ -145,7 +146,10 @@ export async function GET() {
           let downloadUrl = '';
           if (ref.s3_key) {
             try {
-              downloadUrl = await getDownloadUrl(ref.s3_key, 3600);
+              const exists = await objectExists(ref.s3_key);
+              if (exists) {
+                downloadUrl = await getDownloadUrl(ref.s3_key, 3600);
+              }
             } catch {
               // S3 key might be stale
             }
