@@ -21,7 +21,7 @@ Zero-effort AI product photography with agentic prompt engineering and captions,
 <strong>Checks</strong>
 
 [![AWS Amplify](https://custom-icon-badges.demolab.com/website?url=https%3A%2F%2Fmonica.amplify.app&style=for-the-badge&label=aws%20amplify&logo=aws-amplify&color=E02F36)](https://monica.amplify.app)
-[![GitLab](https://img.shields.io/endpoint?url=https://monica.amplify.app/api/badges/gitlab&style=for-the-badge&label=gitlab&logo=gitlab&logoColor=white&color=FC6D26)](https://gitlab.com/ariesrandy-labs4/monica/-/pipelines?ref=main)
+[![GitLab](https://img.shields.io/endpoint?url=https://monica.amplify.app/api/badges/gitlab&style=for-the-badge&label=gitlab&logo=gitlab&logoColor=white&color=FC6D26)](https://gitlab.com/ariesrandy-labs2/monica/-/pipelines?ref=main)
 
 <br/>
 

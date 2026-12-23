@@ -1,0 +1,144 @@
+{
+  "name": "Monica",
+  "version": "1.0.0",
+  "description": "Zero-effort AI product photography with agentic prompt engineering and captions, social media and marketplace-ready sizes, image access control, and frontier model auto-routing.",
+  "homepage": "https://monica.amplify.app",
+  "repository": "https://github.com/akira-connect/monica",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "BabySea, Inc.",
+    "url": "https://babysea.ai"
+  },
+  "platform": {
+    "runtime": "AWS Amplify Gen 3",
+    "framework": "Next.js 15.5",
+    "language": "TypeScript",
+    "database": "Amplify Managed Postgres 17"
+  },
+  "integrations": [
+    "Amazon Bedrock (Nova 2 Lite)",
+    "Amazon S3",
+    "Amazon SQS FIFO",
+    "AWS Lambda",
+    "Amazon EventBridge",
+    "AWS CloudFormation",
+    "Runway SDK"
+  ],
+  "models": {
+    "promptEngineering": {
+      "model": "us.amazon.nova-lite-v1:0",
+      "name": "Amazon Nova 2 Lite",
+      "provider": "Amazon Bedrock",
+      "purpose": "Agentic prompt engineering and AI captions"
+    },
+    "imageGeneration": [
+      {
+        "slug": "nano_banana_3",
+        "name": "Nano Banana 3",
+        "inference": "Google via Runway",
+        "capabilities": ["text-to-image", "image-to-image"],
+        "default": true
+      },
+      {
+        "slug": "gpt_image_2_6_sunburst",
+        "name": "GPT Image 2.6 Sunburst",
+        "inference": "OpenAI via Runway",
+        "capabilities": ["text-to-image", "image-to-image"]
+      }
+    ]
+  },
+  "features": {
+    "zeroChoiceUX": {
+      "description": "Users never select a model, ratio, or resolution. The selected social media template determines all parameters automatically."
+    },
+    "agenticPromptEngineering": {
+      "description": "Nova 2 Lite translates vibes + moods into optimized photography prompts with 200+ line system prompt.",
+      "inputs": [
+        "vibes (40 options)",
+        "moods (25+ options)",
+        "purpose (20 options)",
+        "composition format"
+      ],
+      "outputs": ["optimized photography prompt", "variation mode selection"]
+    },
+    "aiCaptions": {
+      "description": "Platform-specific captions with CTAs, hashtags, and tone adaptation.",
+      "platforms": [
+        "Instagram",
+        "TikTok",
+        "YouTube",
+        "Facebook",
+        "LinkedIn",
+        "Pinterest",
+        "Snapchat",
+        "X"
+      ]
+    },
+    "sizes": {
+      "total": 75,
+      "socialMedia": 40,
+      "marketplace": 35,
+      "platforms": [
+        "Facebook",
+        "Instagram",
+        "LinkedIn",
+        "Pinterest",
+        "Snapchat",
+        "TikTok",
+        "X",
+        "YouTube",
+        "Amazon",
+        "eBay",
+        "Etsy",
+        "Shopify",
+        "Shopee",
+        "Tokopedia",
+        "and 21 more"
+      ]
+    },
+    "fivePathReliability": {
+      "description": "Database-first architecture with five recovery paths ensuring no generation is ever lost.",
+      "paths": [
+        "Client poll (3s)",
+        "Visibility resume (0s)",
+        "Queue kicker (10s)",
+        "EventBridge cron (60s)",
+        "SQS Lambda (~1-5s)"
+      ]
+    },
+    "lockUnlockSecurity": {
+      "description": "Every image defaults to locked (403). Users unlock for sharing with permanent public URLs. Lock revokes access instantly."
+    },
+    "gdprCompliance": {
+      "description": "Account deletion with S3 cleanup, data export, share token redaction, tombstone aggregates only."
+    }
+  },
+  "cost": {
+    "freeTier": {
+      "generations": 20,
+      "description": "20 AI-generated product photos per user"
+    },
+    "perImage": {
+      "aws": "$0.006",
+      "runway": "$0.04",
+      "total": "~$0.046"
+    },
+    "monthly": {
+      "personal_500_images": "$23",
+      "commercial_10000_images": "$480"
+    }
+  },
+  "security": {
+    "authentication": "AWS Amplify Gen 3 (Cognito, Google OAuth)",
+    "authorization": "Row-Level Security on all tables",
+    "imageProxy": "Authenticated proxy with ownership verification",
+    "csp": "Static CSP with strict allowlists",
+    "hsts": "HSTS with preload in production",
+    "workerClaims": "CAS-guarded (no race conditions)",
+    "s3": "Fully private bucket (no public access)"
+  },
+  "compatibleAgents": [
+    "AWS Agent Toolkit (aws-amplify v3, amazon-bedrock v10)",
+    "AWS MCP Server"
+  ]
+}

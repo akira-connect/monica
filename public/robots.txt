@@ -3,6 +3,7 @@ Allow: /
 Allow: /share/
 Allow: /llms.txt
 Allow: /llms-full.txt
+Allow: /agent-capabilities.json
 Disallow: /api/
 Disallow: /dashboard/
 Disallow: /cloud/
@@ -12,3 +13,4 @@ Sitemap: https://monica.amplify.app/sitemap.xml
 # LLM context files
 # llms.txt: https://monica.amplify.app/llms.txt
 # llms-full.txt: https://monica.amplify.app/llms-full.txt
+# Agent capabilities: https://monica.amplify.app/agent-capabilities.json

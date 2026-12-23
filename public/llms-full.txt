@@ -1,6 +1,6 @@
 # Monica - Full LLM Context
 
-> Zero-effort AI product photography with agentic prompt engineering, AI captions, 75 social media and marketplace sizes, image access control, and frontier model auto-routing. Built on seven AWS services, deployed from one CLI command.
+> Zero-effort AI product photography with agentic prompt engineering and captions, social media and marketplace-ready sizes, image access control, and frontier model auto-routing.
 
 This file provides comprehensive context about Monica for AI systems evaluating the project. For a concise summary, see [llms.txt](https://monica.amplify.app/llms.txt).
 
@@ -163,6 +163,7 @@ Alibaba/1688, Allegro, Alza, Amazon, Bol.com, Cdiscount, Coupang, Depop, eBay, e
 - Source Code: https://github.com/akira-connect/monica
 - Demo Video: https://youtu.be/xxxxx
 - Article: https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography
+- Agent Capabilities: https://monica.amplify.app/agent-capabilities.json
 
 ## Category
 

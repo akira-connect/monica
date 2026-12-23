@@ -18,7 +18,7 @@ interface GitLabJob {
   status: string;
 }
 
-const PROJECT_PATH = encodeURIComponent('ariesrandy-labs4/monica');
+const PROJECT_PATH = encodeURIComponent('ariesrandy-labs2/monica');
 const API_URL = `https://gitlab.com/api/v4/projects/${PROJECT_PATH}`;
 const STATUS_COLORS: Record<string, string> = {
   success: '4c1',

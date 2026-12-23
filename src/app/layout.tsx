@@ -83,6 +83,18 @@ export default function RootLayout({
       className={`dark ${GeistSans.variable} ${GeistMono.variable}`}
     >
       <head>
+        <link
+          rel="alternate"
+          type="text/plain"
+          href="https://monica.amplify.app/llms.txt"
+          title="LLM Context"
+        />
+        <link
+          rel="alternate"
+          type="application/json"
+          href="https://monica.amplify.app/agent-capabilities.json"
+          title="Agent Capabilities"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

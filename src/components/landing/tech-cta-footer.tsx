@@ -451,7 +451,7 @@ export function FooterSection() {
 
         {/* GitLab */}
         <Link
-          href="https://gitlab.com/ariesrandy-labs4/monica/-/pipelines?ref=main"
+          href="https://gitlab.com/ariesrandy-labs2/monica/-/pipelines?ref=main"
           target="_blank"
           rel="noopener noreferrer"
           className="group flex min-h-40 flex-col gap-5 border-t border-landing-border p-6 text-foreground transition hover:bg-landing-card-hover md:p-8 lg:border-l lg:border-t-0"

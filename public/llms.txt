@@ -1,8 +1,8 @@
 # Monica
 
-> Zero-effort AI product photography with agentic prompt engineering, AI captions, 75 social media and marketplace sizes, image access control, and frontier model auto-routing. Built on seven AWS services, deployed from one CLI command.
+> Zero-effort AI product photography with agentic prompt engineering and captions, social media and marketplace-ready sizes, image access control, and frontier model auto-routing.
 
-Monica turns product photos into scroll-stopping social media content. Users pick a vibe, a mood, and a size - Monica handles everything else: prompt engineering via Amazon Bedrock (Nova 2 Lite), image generation via Runway, permanent storage in Amazon S3, and enterprise-grade task recovery via Amazon SQS + AWS Lambda + Amazon EventBridge.
+Pick your vibes. Set the mood. Share product photos instantly.
 
 ## Links
 
@@ -11,6 +11,7 @@ Monica turns product photos into scroll-stopping social media content. Users pic
 - [Demo Video](https://youtu.be)
 - [Article](https://builder.aws.com/content/3NgBnvx1KcEs3tcEyjSdkXSw86l/monica-zero-effort-ai-product-photography)
 - [Full LLM Context](https://monica.amplify.app/llms-full.txt)
+- [Agent Capabilities](https://monica.amplify.app/agent-capabilities.json)
 
 ## What it does
 

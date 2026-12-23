@@ -1,7 +1,7 @@
 {
   "name": "Monica: Zero-Effort AI Product Photography",
   "short_name": "Monica",
-  "description": "Pick your vibes, set the mood, and share product photos instantly.",
+  "description": "Zero-effort AI product photography with agentic prompt engineering and captions, social media and marketplace-ready sizes, image access control, and frontier model auto-routing.",
   "start_url": "/dashboard/studio",
   "display": "standalone",
   "background_color": "#000000",
