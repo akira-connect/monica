@@ -13,6 +13,27 @@ All notable changes will be documented here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## AI Discoverability
+
+### Added
+
+- **Agent Capability Manifest** (`public/agent-capabilities.json`): Machine-
+  readable JSON describing Monica's models (Nova 2 Lite, Nano Banana 3,
+  GPT Image 2.6 Sunburst), features (zero-choice UX, agentic prompt
+  engineering, AI captions, 75 sizes, five-path reliability, lock/unlock
+  security, GDPR compliance), cost breakdown, and security model.
+- **HTML link tags** (`layout.tsx`): `<link rel="alternate">` for `llms.txt`
+  and `agent-capabilities.json` discovery by AI crawlers.
+
+### Changed
+
+- **robots.txt**: Added `Allow: /agent-capabilities.json` directive.
+- **llms.txt**: Added `agent-capabilities.json` link. Aligned description
+  with README canonical text.
+- **llms-full.txt**: Added `agent-capabilities.json` link in Links section.
+  Aligned description with README canonical text.
+- **manifest.json**: Updated description to match README canonical text.
+
 ## Login Page Redesign and Terms of Service
 
 ### Added
