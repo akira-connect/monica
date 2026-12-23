@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from '@/lib/authentication/auth';
 import { createClientFromEnv } from '@aws-amplifygen3/backend-client-js';
-import crypto from 'crypto';
+import { generateToken } from '@/lib/sharing/token';
 
 /**
- * POST /api/share - Generate a share token for a generation.
+ * POST /api/share - Ensure a private share token exists and return it.
  * Body: { generationId: string }
  * Returns: { token, url }
  *
- * If the generation already has a share_token, returns the existing one.
+ * If the generation already has a private_share_token, returns the existing one
+ * (idempotent). The private token is independent of the public link's lock/unlock
+ * state (share_token). It only changes when the user explicitly regenerates it.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -33,10 +35,10 @@ export async function POST(request: NextRequest) {
       webTokenProvider: () => accessToken,
     });
 
-    // Check if already has a share token (filtered by owner for safety)
+    // Check if already has a private share token (filtered by owner for safety)
     const { data: existing } = await backend
       .from('generations')
-      .select('id, share_token')
+      .select('id, private_share_token')
       .eq('id', generationId)
       .eq('owner_id', userId)
       .single();
@@ -48,23 +50,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (existing.share_token) {
+    if (existing.private_share_token) {
       const origin = request.nextUrl.origin;
       return NextResponse.json({
-        token: existing.share_token,
-        url: `${origin}/share/${existing.share_token}`,
+        token: existing.private_share_token,
+        url: `${origin}/share/${existing.private_share_token}`,
       });
     }
 
-    // Generate a URL-safe token (22 chars, ~128 bits of entropy).
+    // Generate a new private share token.
     // Retry once on the astronomically unlikely unique constraint collision.
     let token = '';
     for (let attempt = 0; attempt < 2; attempt++) {
-      token = crypto.randomBytes(16).toString('base64url');
+      token = generateToken();
 
       const { error: updateError } = await backend
         .from('generations')
-        .update({ share_token: token })
+        .update({ private_share_token: token })
         .eq('id', generationId)
         .eq('owner_id', userId);
 
@@ -99,8 +101,11 @@ export async function POST(request: NextRequest) {
 }
 
 /**
- * DELETE /api/share - Remove share token (make private again).
+ * DELETE /api/share - Lock the public link (remove share_token).
  * Body: { generationId: string }
+ *
+ * Only affects the public link (/api/image/{id}). The private link
+ * (/share/{token}) is unaffected - it uses private_share_token.
  */
 export async function DELETE(request: NextRequest) {
   try {
@@ -134,6 +139,90 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('[/api/share] Delete error:', err);
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 },
+    );
+  }
+}
+
+/**
+ * PUT /api/share - Unlock the public link (set share_token).
+ * Body: { generationId: string }
+ * Returns: { token: string }
+ *
+ * Creates a share_token if none exists, or returns the existing one.
+ * Only affects the public link (/api/image/{id}). The private link is unaffected.
+ */
+export async function PUT(request: NextRequest) {
+  try {
+    const session = await getServerSession();
+    const userId = session?.user?.id;
+    const accessToken = session?.access_token;
+
+    if (!userId || !accessToken) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const generationId = String(body.generationId || '').trim();
+    if (!generationId) {
+      return NextResponse.json(
+        { error: 'Invalid generationId' },
+        { status: 400 },
+      );
+    }
+
+    const backend = createClientFromEnv({
+      webTokenProvider: () => accessToken,
+    });
+
+    // Check current state
+    const { data: existing } = await backend
+      .from('generations')
+      .select('id, share_token')
+      .eq('id', generationId)
+      .eq('owner_id', userId)
+      .single();
+
+    if (!existing) {
+      return NextResponse.json(
+        { error: 'Generation not found' },
+        { status: 404 },
+      );
+    }
+
+    // Already unlocked
+    if (existing.share_token) {
+      return NextResponse.json({ token: existing.share_token });
+    }
+
+    // Generate share_token for public link
+    let token = '';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      token = generateToken();
+
+      const { error: updateError } = await backend
+        .from('generations')
+        .update({ share_token: token })
+        .eq('id', generationId)
+        .eq('owner_id', userId);
+
+      if (!updateError) break;
+
+      const pgCode = (updateError as { code?: string }).code;
+      if (pgCode === '23505' && attempt === 0) {
+        console.warn('[/api/share] Token collision (PUT), retrying');
+        continue;
+      }
+
+      console.error('[/api/share] PUT error:', updateError);
+      return NextResponse.json({ error: 'Failed to unlock' }, { status: 500 });
+    }
+
+    return NextResponse.json({ token });
+  } catch (err) {
+    console.error('[/api/share] PUT error:', err);
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 },

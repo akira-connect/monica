@@ -13,20 +13,34 @@ import { NextRequest, NextResponse } from 'next/server';
  */
 
 const CANONICAL_HOST = 'monica.babysea.live';
-const OLD_HOSTS = ['monica.amplify.app'];
 
 export function middleware(request: NextRequest) {
-  const host = request.headers.get('host')?.split(':')[0] ?? '';
+  // Whitelist approach: redirect anything that is NOT the canonical host.
+  // Skip localhost (dev) and deployment-specific URLs (preview envs).
+  const host = (
+    request.headers.get('x-forwarded-host') ||
+    request.headers.get('host') ||
+    request.nextUrl.hostname ||
+    ''
+  ).split(':')[0];
 
-  if (OLD_HOSTS.includes(host)) {
-    const url = request.nextUrl.clone();
-    url.host = CANONICAL_HOST;
-    url.port = '';
-    url.protocol = 'https';
-    return NextResponse.redirect(url, 301);
+  // Allow: canonical domain, localhost, empty (edge case)
+  if (
+    host === CANONICAL_HOST ||
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '' ||
+    host.includes('--') // Amplify deployment/preview URLs contain --
+  ) {
+    return NextResponse.next();
   }
 
-  return NextResponse.next();
+  // Everything else (including monica.amplify.app) → redirect to canonical
+  const destination = new URL(request.url);
+  destination.hostname = CANONICAL_HOST;
+  destination.port = '';
+  destination.protocol = 'https:';
+  return NextResponse.redirect(destination, 301);
 }
 
 export const config = {

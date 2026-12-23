@@ -129,8 +129,8 @@ export default function SharePageClient({
             <Separator className="mt-3" />
             <div className="pt-4">
               <p className="text-xs text-muted-foreground">
-                Created with Monica: Zero-effort AI product photography. Upload
-                a photo, pick a vibe, get every social media size instantly.
+                Created with Monica: Zero-effort AI product photography. Pick
+                your vibes. Set the mood. Share product photos instantly.
               </p>
             </div>
           </div>

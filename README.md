@@ -203,7 +203,8 @@ User → /cloud (Google Sign-in via Cognito)
    Production page reads from DB, serves images from S3
          │
          ▼
-   Share → POST /api/share → creates share token → /share/{token}
+   Share → POST /api/share → creates private share token → /share/{token}
+   Unlock → PUT /api/share → creates public share token → /api/image/{id} serves 200
 ```
 
 ### Tech stack
@@ -451,18 +452,18 @@ aws amplifygen3 deploy -e production
 
 ## H. Image Sharing and Security
 
-Monica provides two types of image links with a lock/unlock system that gives users full control over public visibility.
+Monica provides two independent link types. Each has its own lifecycle - locking the public link does **not** affect the private link, and vice versa.
 
 ### Link types
 
-| Type         | URL pattern                 | Expires                              | Access control                                               |
-| :----------- | :-------------------------- | :----------------------------------- | :----------------------------------------------------------- |
-| Private link | `/share/{token}`            | Presigned S3 URL expires in 24 hours | Only accessible with a valid share token                     |
-| Public link  | `/api/image/{generationId}` | Never                                | Controlled by lock/unlock - streams from S3 via server proxy |
+| Type         | URL pattern                 | DB column             | Lifecycle                                                              | Access control                                               |
+| :----------- | :-------------------------- | :-------------------- | :--------------------------------------------------------------------- | :----------------------------------------------------------- |
+| Private link | `/share/{token}`            | `private_share_token` | Created once on first share. Stable unless user clicks **Regenerate**. | Only accessible with a valid token                           |
+| Public link  | `/api/image/{generationId}` | `share_token`         | URL never changes. Access toggled by **Lock/Unlock** button.           | Controlled by lock/unlock - streams from S3 via server proxy |
 
-### Lock/Unlock system
+### Lock/Unlock system (public link only)
 
-Every generated image defaults to locked. The user must explicitly unlock an image to make it publicly accessible.
+Every generated image defaults to locked. The user must explicitly unlock an image to make the public link accessible. **Locking does not affect the private link.**
 
 | State       | `share_token` column | `/api/image/{id}`                          | Social media sharing                 |
 | :---------- | :------------------- | :----------------------------------------- | :----------------------------------- |
@@ -471,9 +472,11 @@ Every generated image defaults to locked. The user must explicitly unlock an ima
 
 ### How it works
 
-1. Lock (default): `share_token = NULL` → public proxy returns 403 → social media icons disabled
-2. Unlock: User clicks Unlock → `POST /api/share` creates a `share_token` → public proxy starts serving → social media icons become clickable
-3. Re-lock: User clicks Lock → `DELETE /api/share` removes the token → public proxy returns 403 again
+1. **Private link** (created once): Opening the share modal calls `POST /api/share` → creates `private_share_token` if none exists → returns `/share/{token}`. This token is **stable** - it survives lock/unlock cycles.
+2. **Regenerate** (user-initiated): User clicks Regenerate → `POST /api/share/regenerate` → creates a new `private_share_token` → old private URL stops working permanently.
+3. **Lock** (default): `share_token = NULL` → public proxy returns 403 → social media one-click icons disabled.
+4. **Unlock**: User clicks Unlock → `PUT /api/share` creates a `share_token` → public proxy starts serving → social media icons become clickable.
+5. **Re-lock**: User clicks Lock → `DELETE /api/share` removes `share_token` → public proxy returns 403 again. Private link is unaffected.
 
 ### Social media sharing
 
@@ -690,7 +693,7 @@ Monica keeps its runtime safeguards in code:
 - Presigned URLs for private access. Reference images and profile photos are served via time-limited presigned S3 URLs (1-hour TTL). No S3 bucket is publicly readable.
 - **Authenticated image proxy**. The image proxy (`/api/image?key=`) requires a session cookie and verifies the authenticated user's ID matches the userId segment in the S3 key path (`output/{userId}/...`, `input/{userId}/...`, `profile-photo/{userId}/...`). Unauthorized requests return 403. All error responses include `Cache-Control: no-store` to prevent CloudFront from caching auth failures.
 - Edge-cached image delivery. Generated images (`output/*`) are streamed through the server with `Cache-Control: public, max-age=3600, s-maxage=86400, immutable`. Amplify's CloudFront caches at edge locations worldwide for 24 hours. Repeat loads hit the nearest edge PoP (~20ms) instead of round-tripping to S3 in us-east-1 (~200ms+). Reference images and profile photos use presigned URL redirects (mutable content, less frequent).
-- Lock/Unlock for public access. Public image URLs (`/api/image/{id}`) only serve content when the user has explicitly unlocked the image by creating a `share_token`. Locking removes the token and returns 403 immediately.
+- Lock/Unlock for public access. Public image URLs (`/api/image/{id}`) only serve content when the user has explicitly unlocked the image by creating a `share_token`. Locking removes the token and returns 403 immediately. The private link (`/share/{token}`) uses a separate `private_share_token` column - locking the public link does not affect it.
 - Avatar URL validation. Profile photo uploads are validated to only accept `profile-photo/` S3 key prefixes, preventing SSRF or stored XSS via arbitrary URLs.
 - Cookie-based sessions. Auth sessions use `sessionStore: 'cookie'` via Amplify Gen 3 Cognito. No `NEXT_PUBLIC_` environment variables are used, backend URLs are inlined at build time via `next.config.ts`.
 - **Content Security Policy (CSP)**. Static CSP applied via `next.config.ts` headers (`src/lib/security/csp.ts`). Restricts `script-src`, `connect-src`, `img-src`, `frame-ancestors`, and `object-src` to explicit allowlists. `img-src` and `media-src` use `https://*.cloudfront.net` to allow Runway CDN fallback images (random CloudFront distributions) while blocking arbitrary HTTPS domains. `connect-src` includes `blob:` for Studio's client-side image-to-base64 conversion. S3 bucket domains are derived dynamically from `BUCKET_NAME`/`BUCKET_REGION` env vars at build time. `script-src` includes `'unsafe-inline'` as a documented limitation required by Next.js hydration without nonce middleware. Includes `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (disables camera, microphone, geolocation, browsing-topics), and `Strict-Transport-Security` with `preload` in production. API routes receive `Cache-Control: no-store` headers (except `/api/image`, which sets its own cache-friendly headers for CloudFront edge caching).
@@ -708,7 +711,7 @@ Monica keeps its runtime safeguards in code:
 - **Clean logging**. All API routes use `console.warn` or `console.error` only - no `console.log` in production. Operational logs (cron stats, S3 cleanup counts) use `warn` level for CloudWatch visibility without verbose noise.
 - **Worker lease protection**. Each generation row has a `claimed_at` timestamp. Only one worker can process a row at a time, enforced by a CAS (Compare-And-Swap) UPDATE with `WHERE status IN ('pending','processing') AND (claimed_at IS NULL OR claimed_at < staleThreshold)`. Stale leases (>2 min) are reclaimed by the cron. Processing attempts are capped at 3 to prevent infinite loops. Transient errors and still-running tasks do not burn attempts.
 - **SQS dead letter queue**. Messages that fail 3 times are moved to a dead letter queue for investigation. No infinite retry loops, no silent data loss.
-- **Anon share access control**. Anonymous users can only see generations where `share_token IS NOT NULL` via a narrow RLS policy. Private (locked) images are invisible to anon - the public proxy returns 403. No enumeration possible. A separate narrow anon policy grants `SELECT` and `UPDATE` on rows where `status IN ('pending', 'processing')` so the cron safety net can find and advance pending generations server-side. Both SELECT and UPDATE grants are column-scoped - private columns like `notes`, `deleted_at`, and caption token usage are excluded from anon visibility.
+- **Anon share access control**. Anonymous users can only see generations where `share_token IS NOT NULL` or `private_share_token IS NOT NULL` via a narrow RLS policy. Private (locked) images are invisible to the public proxy (403). No enumeration possible. A separate narrow anon policy grants `SELECT` and `UPDATE` on rows where `status IN ('pending', 'processing')` so the cron safety net can find and advance pending generations server-side. Both SELECT and UPDATE grants are column-scoped - private columns like `notes`, `deleted_at`, and caption token usage are excluded from anon visibility.
 - **GDPR data export**. `GET /api/profile/export` returns all personal data (profile, generations, references) as a downloadable JSON file. Share tokens are redacted. Includes `deleted_at` timestamps so users can see which images they soft-deleted. Uses the user's authenticated session so RLS scopes all queries.
 - **Domain redirect**. Next.js middleware 301-redirects `monica.amplify.app` to `monica.babysea.live`, preserving path and query string. The default Amplify domain cannot be removed via the Amplify domain system.
 - **Beta Test Agreement**. The `/terms` page displays the full Beta Test Agreement (BabySea, Inc. as Company, Monica as Service). By signing in, the user accepts the terms. The login page links to `/terms` from the “terms of service” text.

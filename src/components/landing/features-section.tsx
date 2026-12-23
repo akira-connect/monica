@@ -29,7 +29,7 @@ const FEATURES = [
     icon: Lock,
     title: 'Lock/Unlock Access',
     description:
-      'Every image defaults to private. Unlock to create a permanent public link with OG meta tags. Lock again to revoke access instantly.',
+      'Every image gets a stable private link on first share, plus a public link controlled by lock/unlock. Regenerate the private link anytime like an API key. Lock the public link to revoke access instantly.',
     color: 'text-v-purple',
   },
   {

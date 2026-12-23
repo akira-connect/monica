@@ -198,7 +198,7 @@ export default function ProductionPage() {
 
   const toggleLock = async (id: string, currentToken: string | null) => {
     if (currentToken) {
-      // Lock: remove share token
+      // Lock: remove share_token (public link becomes 403)
       setItems((prev) =>
         prev.map((item) =>
           item.id === id ? { ...item, share_token: null } : item,
@@ -210,9 +210,9 @@ export default function ProductionPage() {
         body: JSON.stringify({ generationId: id }),
       });
     } else {
-      // Unlock: create share token
+      // Unlock: create share_token (public link becomes accessible)
       const res = await fetch('/api/share', {
-        method: 'POST',
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ generationId: id }),
       });

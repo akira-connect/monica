@@ -12,6 +12,7 @@ import {
   Lock,
   LockOpen,
   Globe,
+  RefreshCw,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/components/toast';
@@ -183,6 +184,7 @@ export function ShareModal({
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
   const [publicCopied, setPublicCopied] = useState(false);
   const [captionCopied, setCaptionCopied] = useState(false);
   const [hasNativeShare] = useState(
@@ -271,6 +273,26 @@ export function ShareModal({
     await navigator.clipboard.writeText(shareUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const regenerateLink = async () => {
+    setRegenerating(true);
+    try {
+      const res = await fetch('/api/share/regenerate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ generationId }),
+      });
+      const data = await res.json();
+      if (data.url) {
+        setShareUrl(data.url);
+        toast('Private link regenerated. Old link no longer works.');
+      }
+    } catch {
+      // silent
+    } finally {
+      setRegenerating(false);
+    }
   };
 
   const publicLink =
@@ -394,10 +416,30 @@ export function ShareModal({
                 {copied ? 'Copied!' : 'Copy link'}
               </TooltipContent>
             </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={regenerateLink}
+                  disabled={!shareUrl || regenerating}
+                  aria-label="Regenerate private link"
+                  className="border-v-purple/30 bg-v-purple/10 text-v-purple hover:bg-v-purple/20"
+                >
+                  <RefreshCw
+                    size={13}
+                    className={cn(regenerating && 'animate-spin')}
+                  />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                Regenerate link (old link stops working)
+              </TooltipContent>
+            </Tooltip>
           </div>
           <p className="mt-1 text-[10px] text-muted-foreground">
-            For preview only. Auto expired 24 hours. Use Public Link for social
-            media sharing.
+            For preview only. Regenerate to invalidate old link. Use Public Link
+            for social media sharing.
           </p>
         </div>
 

@@ -64,44 +64,44 @@ Configured in `.mcp.json`:
 
 ## Layout
 
-| Path                                     | Responsibility                                                                                    |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `amplify.jsonc`                          | Amplify Gen 3 configuration (deploy, backend, auth, social providers)                             |
-| `src/app/page.tsx`                       | Public landing page                                                                               |
-| `src/app/cloud/`                         | Cognito/Google sign-in entry and callback                                                         |
-| `src/app/dashboard/`                     | Studio, production, references, statistics, profile, and about surfaces                           |
-| `src/app/share/[token]/`                 | Public share page and Open Graph metadata                                                         |
-| `src/app/api/generate/`                  | Generation submission, polling, processing, status, and save (5 sub-routes)                       |
-| `src/app/api/cron/`                      | Scheduled generation recovery endpoint (requires `CRON_SECRET`)                                   |
-| `src/app/api/queue/`                     | SQS generation recovery endpoint (requires `CRON_SECRET`)                                         |
-| `src/app/api/image/`                     | Edge-cached image streaming (output/) and presigned redirect (input/, profile-photo/)             |
-| `src/app/api/share/`                     | Lock/unlock and share-token operations                                                            |
-| `src/app/api/references/`                | Product-reference metadata and uploads                                                            |
-| `src/app/api/profile/`                   | Profile updates, avatar, and GDPR export                                                          |
-| `src/app/api/caption/`                   | Platform-specific AI caption generation (Nova 2 Lite)                                             |
-| `src/app/api/badges/`                    | GitLab CI and Sentry badge proxies                                                                |
-| `src/components/`                        | Dashboard, landing, sharing, authentication, and reusable UI components                           |
-| `src/components/auth-code-exchanger.tsx` | Amplify auth token exchange after Google OAuth callback                                           |
-| `src/components/toast.tsx`               | Toast notification component                                                                      |
-| `src/lib/llms/bedrock.ts`                | Amazon Nova 2 Lite via Bedrock Converse API (Bearer token auth, not SigV4)                        |
-| `src/lib/generative-media/runway.ts`     | Runway task submission and status adapter (two models: nano_banana_3, gpt_image_2_6_sunburst)     |
-| `src/lib/generation/worker.ts`           | Shared generation state machine and leased recovery                                               |
-| `src/lib/prompt-engineering/`            | Prompt builder (vibes + moods → image prompt) and caption builder (platform-specific AI captions) |
-| `src/lib/sizes/`                         | Social (40) and marketplace (35) size catalog with per-platform modules                           |
-| `src/lib/storage/`                       | S3 upload, download, copy, presigned URL helpers (`aws-s3.ts`, `download.ts`)                     |
-| `src/lib/queue/sqs.ts`                   | SQS FIFO dispatch helpers (optional, best-effort)                                                 |
-| `src/lib/security/csp.ts`                | CSP and security header configuration (see Content Security Policy section)                       |
-| `src/lib/security/rate-limit.ts`         | In-memory sliding-window per-user rate limiter for credit-burning routes                          |
-| `src/middleware.ts`                      | Domain redirect: 301 `monica.amplify.app` → `monica.babysea.live`                                 |
-| `src/lib/authentication/auth.ts`         | Amplify Gen 3 session and auth utilities                                                          |
-| `src/lib/database/backend.ts`            | Amplify Managed Postgres client and query helpers                                                 |
-| `src/lib/credits/quota.ts`               | Free-tier generation quota enforcement (20 images)                                                |
-| `src/lib/tools/`                         | Shared utilities: `presets.ts`, `ratio-map.ts`, `gitlab-badges.ts`                                |
-| `src/lib/utils.ts`                       | General utilities (cn, etc.)                                                                      |
-| `migrations/`                            | Amplify Managed Postgres schema and incremental changes                                           |
-| `infra/generation-queue.yml`             | CloudFormation template: SQS FIFO + DLQ, Lambda, EventBridge Scheduler                            |
-| `next.config.ts`                         | Next.js config: inlines `AMPLIFY_BACKEND_URL`/`AMPLIFY_BACKEND_PUBLISHABLE_KEY`, security headers |
-| `docs/`                                  | Model schemas and social media size documentation                                                 |
+| Path                                     | Responsibility                                                                                               |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `amplify.jsonc`                          | Amplify Gen 3 configuration (deploy, backend, auth, social providers)                                        |
+| `src/app/page.tsx`                       | Public landing page                                                                                          |
+| `src/app/cloud/`                         | Cognito/Google sign-in entry and callback                                                                    |
+| `src/app/dashboard/`                     | Studio, production, references, statistics, profile, and about surfaces                                      |
+| `src/app/share/[token]/`                 | Public share page and Open Graph metadata                                                                    |
+| `src/app/api/generate/`                  | Generation submission, polling, processing, status, and save (5 sub-routes)                                  |
+| `src/app/api/cron/`                      | Scheduled generation recovery endpoint (requires `CRON_SECRET`)                                              |
+| `src/app/api/queue/`                     | SQS generation recovery endpoint (requires `CRON_SECRET`)                                                    |
+| `src/app/api/image/`                     | Edge-cached image streaming (output/) and presigned redirect (input/, profile-photo/)                        |
+| `src/app/api/share/`                     | Private link creation (`POST`), public link lock (`DELETE`) / unlock (`PUT`), and regenerate (`/regenerate`) |
+| `src/app/api/references/`                | Product-reference metadata and uploads                                                                       |
+| `src/app/api/profile/`                   | Profile updates, avatar, and GDPR export                                                                     |
+| `src/app/api/caption/`                   | Platform-specific AI caption generation (Nova 2 Lite)                                                        |
+| `src/app/api/badges/`                    | GitLab CI and Sentry badge proxies                                                                           |
+| `src/components/`                        | Dashboard, landing, sharing, authentication, and reusable UI components                                      |
+| `src/components/auth-code-exchanger.tsx` | Amplify auth token exchange after Google OAuth callback                                                      |
+| `src/components/toast.tsx`               | Toast notification component                                                                                 |
+| `src/lib/llms/bedrock.ts`                | Amazon Nova 2 Lite via Bedrock Converse API (Bearer token auth, not SigV4)                                   |
+| `src/lib/generative-media/runway.ts`     | Runway task submission and status adapter (two models: nano_banana_3, gpt_image_2_6_sunburst)                |
+| `src/lib/generation/worker.ts`           | Shared generation state machine and leased recovery                                                          |
+| `src/lib/prompt-engineering/`            | Prompt builder (vibes + moods → image prompt) and caption builder (platform-specific AI captions)            |
+| `src/lib/sizes/`                         | Social (40) and marketplace (35) size catalog with per-platform modules                                      |
+| `src/lib/storage/`                       | S3 upload, download, copy, presigned URL helpers (`aws-s3.ts`, `download.ts`)                                |
+| `src/lib/queue/sqs.ts`                   | SQS FIFO dispatch helpers (optional, best-effort)                                                            |
+| `src/lib/security/csp.ts`                | CSP and security header configuration (see Content Security Policy section)                                  |
+| `src/lib/security/rate-limit.ts`         | In-memory sliding-window per-user rate limiter for credit-burning routes                                     |
+| `src/middleware.ts`                      | Domain redirect: 301 `monica.amplify.app` → `monica.babysea.live`                                            |
+| `src/lib/authentication/auth.ts`         | Amplify Gen 3 session and auth utilities                                                                     |
+| `src/lib/database/backend.ts`            | Amplify Managed Postgres client and query helpers                                                            |
+| `src/lib/credits/quota.ts`               | Free-tier generation quota enforcement (20 images)                                                           |
+| `src/lib/tools/`                         | Shared utilities: `presets.ts`, `ratio-map.ts`, `gitlab-badges.ts`                                           |
+| `src/lib/utils.ts`                       | General utilities (cn, etc.)                                                                                 |
+| `migrations/`                            | Amplify Managed Postgres schema and incremental changes                                                      |
+| `infra/generation-queue.yml`             | CloudFormation template: SQS FIFO + DLQ, Lambda, EventBridge Scheduler                                       |
+| `next.config.ts`                         | Next.js config: inlines `AMPLIFY_BACKEND_URL`/`AMPLIFY_BACKEND_PUBLISHABLE_KEY`, security headers            |
+| `docs/`                                  | Model schemas and social media size documentation                                                            |
 
 ## Generation Invariants
 
@@ -130,37 +130,41 @@ Configured in `.mcp.json`:
 
 - Amplify Gen 3 cookie sessions protect dashboard and server routes. Do not switch auth assumptions or add `NEXT_PUBLIC_` secrets.
 - The profile, generations, and references tables are owner-scoped. Preserve RLS policies and `owner_id` ownership checks.
+- **Two independent share links**: `share_token` controls the public link (`/api/image/{id}`) lock/unlock. `private_share_token` controls the private link (`/share/{token}`). They are decoupled - locking the public link does NOT affect the private link.
 - Public sharing is opt-in. `share_token` must be non-null for `/api/image/{generationId}` and unlocked sharing behavior.
-- Locked images return 403. Relocking removes the public share token and must immediately revoke public access.
+- Private link is stable once created. It only changes when the user explicitly regenerates it via `/api/share/regenerate`.
+- Locked images return 403 on the public link. Locking only nulls `share_token`, not `private_share_token`.
 - Public image delivery must preserve cache behavior and avoid exposing private S3 keys or signed URLs.
 - Click tracking excludes owner views. Do not alter the narrow public RLS or click-counting function without reviewing the access contract.
-- GDPR export must include all personal data owned by the user and redact share tokens. Account deletion must preserve only aggregate tombstone data with no PII.
+- GDPR export must include all personal data owned by the user and redact share tokens (both `share_token` and `private_share_token`). Account deletion must preserve only aggregate tombstone data with no PII.
 - Database changes belong in `migrations/`. Prefer additive, backward-compatible migrations and never reset or discard user generation/reference data for local fixes.
 
 ## Database Schema
 
 Four tables in `public` schema, all with owner-only RLS:
 
-| Table                      | Purpose                                       | Key columns                                                                                                      |
-| -------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `profiles`                 | User profile (upserted at sign-in)            | id, name, email, avatar_url, plan                                                                                |
-| `generations`              | Every generated image + metadata              | owner_id, vibes[], moods[], purpose, platform, format, s3_key, task_id, status, claimed_at, attempts, deleted_at |
-| `references`               | Uploaded product photos                       | owner_id, name, s3_key, content_type, size_bytes                                                                 |
-| `admin_account_tombstones` | GDPR-compliant deletion stats (no FK, no PII) | user_id (dead ref), deleted_at, stats (JSONB)                                                                    |
+| Table                      | Purpose                                       | Key columns                                                                                                                                        |
+| -------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profiles`                 | User profile (upserted at sign-in)            | id, name, email, avatar_url, plan                                                                                                                  |
+| `generations`              | Every generated image + metadata              | owner_id, vibes[], moods[], purpose, platform, format, s3_key, task_id, status, claimed_at, attempts, deleted_at, share_token, private_share_token |
+| `references`               | Uploaded product photos                       | owner_id, name, s3_key, content_type, size_bytes                                                                                                   |
+| `admin_account_tombstones` | GDPR-compliant deletion stats (no FK, no PII) | user_id (dead ref), deleted_at, stats (JSONB)                                                                                                      |
 
 Migrations in `migrations/` (applied automatically on deploy):
 
-| File                                         | Description                                                  |
-| -------------------------------------------- | ------------------------------------------------------------ |
-| `20261218000000_consolidated_schema.sql`     | Base schema (all four tables)                                |
-| `20261218000001_add_has_reference.sql`       | Add has_reference column                                     |
-| `20261218000002_add_token_columns.sql`       | Add share token columns                                      |
-| `20261219000000_add_task_tracking.sql`       | Add task_id, claimed_at, attempts                            |
-| `20261219000001_fix_anon_share_access.sql`   | Fix anonymous share RLS                                      |
-| `20261220000000_fix_cron_rls_access.sql`     | Grant anon SELECT+UPDATE on pending/processing rows for cron |
-| `20261223000000_add_soft_delete.sql`         | Add `deleted_at` column for monotonic quota counting         |
-| `20261223100000_scope_anon_update_grant.sql` | Scope anon UPDATE to cron worker columns only                |
-| `20261223200000_scope_anon_select_grant.sql` | Scope anon SELECT to exclude private columns                 |
+| File                                            | Description                                                  |
+| ----------------------------------------------- | ------------------------------------------------------------ |
+| `20261218000000_consolidated_schema.sql`        | Base schema (all four tables)                                |
+| `20261218000001_add_has_reference.sql`          | Add has_reference column                                     |
+| `20261218000002_add_token_columns.sql`          | Add share token columns                                      |
+| `20261219000000_add_task_tracking.sql`          | Add task_id, claimed_at, attempts                            |
+| `20261219000001_fix_anon_share_access.sql`      | Fix anonymous share RLS                                      |
+| `20261220000000_fix_cron_rls_access.sql`        | Grant anon SELECT+UPDATE on pending/processing rows for cron |
+| `20261223000000_add_soft_delete.sql`            | Add `deleted_at` column for monotonic quota counting         |
+| `20261223100000_scope_anon_update_grant.sql`    | Scope anon UPDATE to cron worker columns only                |
+| `20261223200000_scope_anon_select_grant.sql`    | Scope anon SELECT to exclude private columns                 |
+| `20261223300000_fix_anon_select_deleted_at.sql` | Fix anon SELECT to include deleted_at                        |
+| `20261223400000_add_private_share_token.sql`    | Decouple private link from public lock/unlock                |
 
 ## Storage and Provider Safety
 

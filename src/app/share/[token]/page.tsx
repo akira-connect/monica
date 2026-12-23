@@ -15,7 +15,7 @@ async function getGeneration(token: string) {
   const { data } = await backend
     .from('generations')
     .select(SHARE_COLUMNS)
-    .eq('share_token', token)
+    .eq('private_share_token', token)
     .is('deleted_at', null)
     .single();
   return data;

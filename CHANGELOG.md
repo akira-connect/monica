@@ -13,6 +13,40 @@ All notable changes will be documented here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## Decouple Private Link from Public Lock/Unlock
+
+### Changed
+
+- **Independent private share link** (`share-modal.tsx`, `/api/share`): The
+  private link (`/share/{token}`) now uses its own `private_share_token` DB
+  column, completely independent of the public link's `share_token`
+  lock/unlock. Locking the public link no longer kills the private link.
+  The private link is created once on first share and stays stable across
+  lock/unlock cycles.
+- **Regenerate button** (`share-modal.tsx`): The private link section now has
+  a Regenerate button (↻ icon). Clicking it calls `POST /api/share/regenerate`
+  to create a new `private_share_token`, permanently invalidating the old
+  private URL. Works like rotating an API key.
+- **Lock/unlock uses PUT/DELETE** (`production/page.tsx`): Unlock now calls
+  `PUT /api/share` (creates `share_token` for public link). Lock still calls
+  `DELETE /api/share` (nulls `share_token`). Previously both used
+  `POST`/`DELETE` on the same token that also powered the private link.
+
+### Added
+
+- **Migration** (`20261223400000_add_private_share_token.sql`): Adds
+  `private_share_token` column with unique index. Migrates existing
+  `share_token` values to `private_share_token` so current shared images
+  keep their `/share/{token}` URLs working. Updates anon SELECT grant to
+  include the new column. Updates anon RLS policy to allow access where
+  either token is non-null.
+- **Regenerate API** (`/api/share/regenerate/route.ts`): New endpoint that
+  generates a fresh `private_share_token`, invalidating the previous one.
+- **Token utility** (`src/lib/sharing/token.ts`): Extracted `generateToken()`
+  to a shared module. Next.js route files cannot export non-handler functions.
+
+---
+
 ## Security Hardening Pre-Stripe
 
 ### Added
