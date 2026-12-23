@@ -57,10 +57,35 @@ All notable changes will be documented here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- **Quota persistence via soft-delete** (`20261223000000_add_soft_delete.sql`,
+  `production/page.tsx`, `studio/page.tsx`, `statistics/page.tsx`,
+  `share/[token]/page.tsx`): Generation quota is now monotonic — deleting an
+  image no longer reduces the count. Images are soft-deleted (`deleted_at`
+  timestamp) instead of hard-deleted. Quota checks count all ever-succeeded
+  rows (including soft-deleted). Display queries filter `deleted_at IS NULL`.
+  Share links to deleted images return 404. GDPR export includes all data.
+  Account deletion still hard-deletes everything via FK cascade.
 - **Reference image persistence** (`studio/page.tsx`): Uploaded images are now
   converted to data URLs immediately on upload (file picker) and on selection
-  (references picker). Previously, blob URLs were lost on page refresh and S3
-  presigned URLs expired. Both paths now persist reliably in sessionStorage.
+  (references picker via `/api/image` proxy). Previously, blob URLs were lost
+  on page refresh and S3 presigned URLs expired.
+- **Reference image proxy** (`api/image/route.ts`): `input/` keys now stream
+  directly from S3 instead of redirecting to presigned URL. Avoids CORS issues
+  when converting references to data URLs in the Studio picker.
+- **Broken reference handling** (`api/references/route.ts`, `aws-s3.ts`):
+  Added `objectExists` (HeadObject) check. References with missing S3 files
+  return empty `downloadUrl`. Studio picker filters these out. References page
+  shows "Image unavailable" with always-visible delete button for broken refs.
+- **Production delete button** (`production/page.tsx`): Delete button now only
+  shows on failed/cancelled generations, not on pending ones.
+- **Upload preview not right-clickable** (`studio/page.tsx`): Reference image
+  preview in Studio is now `pointer-events-none` with context menu disabled.
+- **Reference picker loading state** (`studio/page.tsx`): Shows spinner with
+  "Loading image…" while converting reference to data URL via proxy.
+- **No auto-save to references** (`studio/page.tsx`): Manual file uploads in
+  Studio no longer auto-save to the References page.
+- **Profile page layout** (`profile/page.tsx`): Removed `min-h-full` and
+  `flex-1` from profile card to prevent unnecessary vertical stretching.
 
 ## Login Page Redesign and Terms of Service
 
