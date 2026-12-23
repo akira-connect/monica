@@ -372,28 +372,6 @@ const FOOTER_LINK_GROUPS = [
         label: 'Changelog',
         href: 'https://github.com/akira-connect/monica/blob/main/CHANGELOG.md',
       },
-    ],
-  },
-  {
-    title: 'Community',
-    links: [
-      {
-        label: 'Code of conduct',
-        href: 'https://github.com/akira-connect/monica/blob/main/CODE_OF_CONDUCT.md',
-      },
-      {
-        label: 'Contributing',
-        href: 'https://github.com/akira-connect/monica/blob/main/CONTRIBUTING.md',
-      },
-    ],
-  },
-  {
-    title: 'Legal',
-    links: [
-      {
-        label: 'Security policy',
-        href: 'https://github.com/akira-connect/monica/blob/main/SECURITY.md',
-      },
       {
         label: 'Apache-2.0 license',
         href: 'https://github.com/akira-connect/monica/blob/main/LICENSE',
@@ -401,6 +379,37 @@ const FOOTER_LINK_GROUPS = [
       {
         label: 'License inventory',
         href: 'https://github.com/akira-connect/monica/blob/main/LICENSES.md',
+      },
+    ],
+  },
+  {
+    title: 'Community',
+    links: [
+      {
+        label: 'Contributing',
+        href: 'https://github.com/akira-connect/monica/blob/main/CONTRIBUTING.md',
+      },
+      {
+        label: 'Issues',
+        href: 'https://github.com/akira-connect/monica/issues',
+      },
+      {
+        label: 'Pull requests',
+        href: 'https://github.com/akira-connect/monica/pulls',
+      },
+    ],
+  },
+  {
+    title: 'Legal',
+    links: [
+      { label: 'Terms', href: '/terms' },
+      {
+        label: 'Code of conduct',
+        href: 'https://github.com/akira-connect/monica/blob/main/CODE_OF_CONDUCT.md',
+      },
+      {
+        label: 'Security policy',
+        href: 'https://github.com/akira-connect/monica/blob/main/SECURITY.md',
       },
     ],
   },

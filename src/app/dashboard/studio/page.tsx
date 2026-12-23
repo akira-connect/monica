@@ -40,6 +40,7 @@ import {
   Heart,
 } from 'lucide-react';
 import { downloadImage, downloadAllAsZip } from '@/lib/storage/download';
+import { PixelLoader } from '@/components/pixel-loader';
 
 const PLATFORM_ICONS: Record<
   string,
@@ -63,26 +64,42 @@ function getPlatformIcon(
 }
 
 export default function StudioPage() {
-  const [prompt, setPrompt] = useState('');
-  const [promptOpen, setPromptOpen] = useState(false);
-  const [uploadOpen, setUploadOpen] = useState(false);
-  const [selectedVibes, setSelectedVibes] = useState<VibeId[]>([]);
-  const [selectedMoods, setSelectedMoods] = useState<MoodId[]>([]);
+  // ── Restore persisted form state from sessionStorage ──
+  const saved = (() => {
+    try {
+      const raw = sessionStorage.getItem('monica:studio');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const [prompt, setPrompt] = useState(saved?.prompt ?? '');
+  const [promptOpen, setPromptOpen] = useState(saved?.promptOpen ?? false);
+  const [uploadOpen, setUploadOpen] = useState(saved?.uploadOpen ?? false);
+  const [selectedVibes, setSelectedVibes] = useState<VibeId[]>(
+    saved?.vibes ?? [],
+  );
+  const [selectedMoods, setSelectedMoods] = useState<MoodId[]>(
+    saved?.moods ?? [],
+  );
   const [selectedPurpose, setSelectedPurpose] = useState<PurposeId | null>(
-    null,
+    saved?.purpose ?? null,
   );
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateId | null>(
-    null,
+    saved?.template ?? null,
   );
-  const [uploadedImage, setUploadedImage] = useState<string | null>(null);
+  const [uploadedImage, setUploadedImage] = useState<string | null>(
+    saved?.refImage ?? null,
+  );
   const [refPickerOpen, setRefPickerOpen] = useState(false);
   const [refItems, setRefItems] = useState<
     { id: string; name: string; downloadUrl: string }[]
   >([]);
   const [refLoading, setRefLoading] = useState(false);
-  const [variations, setVariations] = useState<number>(1);
+  const [variations, setVariations] = useState<number>(saved?.variations ?? 1);
   const [variationMode, setVariationMode] = useState<'product' | 'explore'>(
-    'product',
+    saved?.variationMode ?? 'product',
   );
 
   const [generatedResults, setGeneratedResults] = useState<string[]>([]);
@@ -101,6 +118,72 @@ export default function StudioPage() {
   const [resultsLoading, setResultsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [quotaReached, setQuotaReached] = useState(false);
+
+  // ── Persist form state to sessionStorage ──
+  useEffect(() => {
+    try {
+      // For reference images: convert blob URLs to data URLs for persistence,
+      // keep S3/data URLs as-is. Skip if null (user removed it).
+      const refToSave: string | null = uploadedImage;
+      if (uploadedImage?.startsWith('blob:')) {
+        // Convert asynchronously - the next render will pick it up
+        fetch(uploadedImage)
+          .then((r) => r.blob())
+          .then((blob) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              try {
+                const data = {
+                  prompt,
+                  promptOpen,
+                  uploadOpen,
+                  vibes: selectedVibes,
+                  moods: selectedMoods,
+                  purpose: selectedPurpose,
+                  template: selectedTemplate,
+                  refImage: reader.result as string,
+                  variations,
+                  variationMode,
+                };
+                sessionStorage.setItem('monica:studio', JSON.stringify(data));
+              } catch {
+                // storage full - non-critical
+              }
+            };
+            reader.readAsDataURL(blob);
+          })
+          .catch(() => {});
+        return; // async path handles saving
+      }
+
+      const data = {
+        prompt,
+        promptOpen,
+        uploadOpen,
+        vibes: selectedVibes,
+        moods: selectedMoods,
+        purpose: selectedPurpose,
+        template: selectedTemplate,
+        refImage: refToSave,
+        variations,
+        variationMode,
+      };
+      sessionStorage.setItem('monica:studio', JSON.stringify(data));
+    } catch {
+      // storage full or unavailable - non-critical
+    }
+  }, [
+    prompt,
+    promptOpen,
+    uploadOpen,
+    selectedVibes,
+    selectedMoods,
+    selectedPurpose,
+    selectedTemplate,
+    uploadedImage,
+    variations,
+    variationMode,
+  ]);
 
   // Check quota on mount
   useEffect(() => {
@@ -992,6 +1075,11 @@ export default function StudioPage() {
             <p className="mt-3 text-xs text-muted-foreground">
               Loading results…
             </p>
+          </div>
+        ) : generatedResults.length === 0 && isGenerating ? (
+          /* Generating State - pixel block animation before results appear */
+          <div className="flex flex-1 flex-col items-center justify-center border border-border bg-black">
+            <PixelLoader />
           </div>
         ) : generatedResults.length === 0 ? (
           /* Empty State */

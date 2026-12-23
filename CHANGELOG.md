@@ -13,10 +13,20 @@ All notable changes will be documented here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
-## AI Discoverability
+## Studio UX, Footer, Dependencies, and AI Discoverability
 
 ### Added
 
+- **Pixel block loader** (`pixel-loader.tsx`): Minecraft-style canvas animation
+  that plays in the results area while image generation is in progress. Blocks
+  build from bottom-up with elastic pop-in, 3D highlights, and breathing
+  opacity using Monica brand colors. Lightweight (canvas 2D, zero deps).
+- **Studio form persistence** (`studio/page.tsx`): All form state (prompt,
+  vibes, moods, purpose, template, reference image, variations, variation mode,
+  accordion open states) saved to `sessionStorage`. Survives page refresh and
+  navigation. Reference images converted from blob URLs to data URLs for
+  storage. Cleared on tab close.
+- **Typecheck script** (`package.json`): Added `pnpm typecheck` (`tsc --noEmit`).
 - **Agent Capability Manifest** (`public/agent-capabilities.json`): Machine-
   readable JSON describing Monica's models (Nova 2 Lite, Nano Banana 3,
   GPT Image 2.6 Sunburst), features (zero-choice UX, agentic prompt
@@ -27,6 +37,17 @@ All notable changes will be documented here. The format follows [Keep a Changelo
 
 ### Changed
 
+- **Footer reorganized** (`tech-cta-footer.tsx`): Four columns - Product
+  (About, Managed Cloud, Demo), Project (README, Changelog, Apache-2.0
+  license, License inventory), Community (Contributing, Issues, Pull
+  requests), Legal (Terms, Code of conduct, Security policy).
+- **ESLint upgraded** to 10.17.0 (`pnpm-workspace.yaml`): From deprecated
+  9.28.0. Also `@eslint/js` 10.0.1, `typescript-eslint` 8.77.0.
+- **better-auth override** (`pnpm-workspace.yaml`): `>=1.7.16` to fix
+  GHSA-q747-mqgr-4gh7 (phone number claim before verification). Transitive
+  dep from `@aws-amplifygen3/auth-js`, does not affect Monica (Cognito auth).
+- **AWS SDK deps moved to catalog** (`package.json`, `pnpm-workspace.yaml`):
+  `@aws-sdk/client-scheduler` and `@aws-sdk/client-sqs` pinned at 3.1194.0.
 - **robots.txt**: Added `Allow: /agent-capabilities.json` directive.
 - **llms.txt**: Added `agent-capabilities.json` link. Aligned description
   with README canonical text.

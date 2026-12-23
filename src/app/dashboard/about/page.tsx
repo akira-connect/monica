@@ -89,7 +89,7 @@ const LINKS = [
     icon: Video,
   },
   {
-    label: 'Source Code',
+    label: 'Repository',
     href: 'https://github.com/akira-connect/monica',
     icon: GitFork,
   },
